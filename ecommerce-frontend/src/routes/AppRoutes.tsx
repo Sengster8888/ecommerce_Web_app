@@ -57,81 +57,102 @@ import RegisterPage from '../pages/RegisterPage';
 import ForgotPasswordPage from '../pages/ForgotPasswordPage';
 import NotFoundPage from '../pages/NotFoundPage';
 import AdminDashboardPage from '../pages/admin/AdminDashboardPage';
+import AdminProductsPage from '../pages/admin/AdminProductsPage';
+import AdminCategoriesPage from '../pages/admin/AdminCategoriesPage';
+import AdminOrdersPage from '../pages/admin/AdminOrdersPage';
+import { AdminLayout } from '../components/admin/AdminLayout';
 import WishlistPage from '../pages/WishlistPage';
 import { ProtectedRoute } from './ProtectedRoute';
+import { StorefrontRoute } from './StorefrontRoute';
+import { Outlet } from 'react-router-dom';
+
+const StorefrontLayout = () => {
+  return (
+    <StorefrontRoute>
+      <Outlet />
+    </StorefrontRoute>
+  );
+};
 
 export const AppRoutes: React.FC = () => {
   return (
     <Routes>
-      {/* Public Routes */}
-      <Route path="/login" element={<LoginPage />} />
-      <Route path="/register" element={<RegisterPage />} />
-      <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-      <Route path="/collections" element={<CollectionsRouteWrapper />} />
-      <Route path="/products" element={<ProductsRouteWrapper />} />
-      <Route path="/wishlist" element={
-        <ProtectedRoute>
-          <WishlistPage />
-        </ProtectedRoute>
-      } />
-      <Route path="/shop" element={<ShopPage />} />
+      {/* All Public and Customer Routes wrapped to redirect Admins */}
+      <Route element={<StorefrontLayout />}>
+        {/* Public Routes */}
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/register" element={<RegisterPage />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="/collections" element={<CollectionsRouteWrapper />} />
+        <Route path="/products" element={<ProductsRouteWrapper />} />
+        <Route path="/wishlist" element={
+          <ProtectedRoute>
+            <WishlistPage />
+          </ProtectedRoute>
+        } />
+        <Route path="/shop" element={<ShopPage />} />
 
-      <Route path="/products/:id" element={<ProductDetailPage />} />
+        <Route path="/products/:id" element={<ProductDetailPage />} />
 
-      {/* Home Page */}
-      <Route path="/" element={<HomePage />} />
+        {/* Home Page */}
+        <Route path="/" element={<HomePage />} />
 
-      {/* Customer Protected Routes */}
-      <Route
-        path="/cart"
-        element={
-          <ProtectedRoute>
-            <CartPage />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/checkout"
-        element={
-          <ProtectedRoute>
-            <CheckoutRouteWrapper />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/orders"
-        element={
-          <ProtectedRoute>
-            <OrdersRouteWrapper />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/orders/:id"
-        element={
-          <ProtectedRoute>
-            <OrderDetailRouteWrapper />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/profile"
-        element={
-          <ProtectedRoute>
-            <ProfileRouteWrapper />
-          </ProtectedRoute>
-        }
-      />
+        {/* Customer Protected Routes */}
+        <Route
+          path="/cart"
+          element={
+            <ProtectedRoute>
+              <CartPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/checkout"
+          element={
+            <ProtectedRoute>
+              <CheckoutRouteWrapper />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/orders"
+          element={
+            <ProtectedRoute>
+              <OrdersRouteWrapper />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/orders/:id"
+          element={
+            <ProtectedRoute>
+              <OrderDetailRouteWrapper />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/profile"
+          element={
+            <ProtectedRoute>
+              <ProfileRouteWrapper />
+            </ProtectedRoute>
+          }
+        />
+      </Route>
 
-      {/* Admin Protected Routes */}
       <Route
         path="/admin"
         element={
           <ProtectedRoute requireAdmin>
-            <AdminDashboardPage />
+            <AdminLayout />
           </ProtectedRoute>
         }
-      />
+      >
+        <Route index element={<AdminDashboardPage />} />
+        <Route path="products" element={<AdminProductsPage />} />
+        <Route path="categories" element={<AdminCategoriesPage />} />
+        <Route path="orders" element={<AdminOrdersPage />} />
+      </Route>
 
       {/* Catch-all 404 */}
       <Route path="*" element={<NotFoundPage />} />

@@ -110,6 +110,23 @@ export const MobileCartPage: React.FC<MobileCartPageProps> = ({
                   <div className="flex flex-col justify-between h-full py-1 flex-1">
                     <div>
                       <h3 className="font-bold text-on-surface text-sm pr-6 line-clamp-1">{product?.name}</h3>
+                      {(item.selectedColor || item.selectedSize) && (
+                        <div className="flex flex-wrap items-center gap-1.5 mt-1">
+                          {item.selectedColor && (
+                            <span className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full bg-surface-container-high text-on-surface">
+                              {item.selectedColor.startsWith('#') && (
+                                <span className="w-2 h-2 rounded-full border border-black/10" style={{ backgroundColor: item.selectedColor }} />
+                              )}
+                              <span>{item.selectedColor}</span>
+                            </span>
+                          )}
+                          {item.selectedSize && (
+                            <span className="inline-flex items-center text-[11px] font-medium px-2 py-0.5 rounded-full bg-surface-container-high text-on-surface">
+                              Size: {item.selectedSize}
+                            </span>
+                          )}
+                        </div>
+                      )}
                       <p className="text-on-surface-variant text-xs mt-0.5">
                         Brand: {product?.brand || product?.category?.name || 'Standard'}
                       </p>

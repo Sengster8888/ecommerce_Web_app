@@ -49,6 +49,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setAccessToken(data.accessToken);
       setAccessTokenState(data.accessToken);
       setUser(data.user);
+      return data.user;
     } catch (err: any) {
       const message =
         err.response?.data?.message ||

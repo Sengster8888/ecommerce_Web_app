@@ -3,6 +3,7 @@ import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useProductDetail, useProducts } from '../features/products/hooks/useProducts';
 import { fetchCart, addToCartApi } from '../features/cart/api/cart.api';
 import { parsePrice, formatKHR } from '../utils/price.utils';
+import { resolveColor } from '../utils/color.utils';
 
 import { StorefrontHeader } from '../components/storefront/StorefrontHeader';
 import { ProductCard } from '../components/storefront/ProductCard';
@@ -29,6 +30,8 @@ export const ProductDetailPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'desc' | 'specs' | 'reviews'>('desc');
   const [selectedImage, setSelectedImage] = useState<string>('');
   const [quantity, setQuantity] = useState<number>(1);
+  const [selectedColor, setSelectedColor] = useState<string>('');
+  const [selectedSize, setSelectedSize] = useState<string>('');
 
   // Cart & Toast state
   const [cartItemsCount, setCartItemsCount] = useState<number>(0);
@@ -172,7 +175,25 @@ export const ProductDetailPage: React.FC = () => {
 
   const priceNum = parsePrice(product.price);
   const khrPrice = formatKHR(priceNum);
-  const isInStock = (product.stock ?? 0) > 0 && product.status !== 'out_of_stock';
+
+  // Variant-specific stock calculation: supports color + size, color only, or size only
+  const activeVariant = product.variants
+    ? product.variants.find((v: any) => {
+        if (selectedColor && selectedSize) {
+          return v.color === selectedColor && v.size === selectedSize;
+        }
+        if (selectedColor && (!product.sizes || product.sizes.length === 0)) {
+          return v.color === selectedColor;
+        }
+        if (selectedSize && (!product.colors || product.colors.length === 0)) {
+          return v.size === selectedSize;
+        }
+        return false;
+      })
+    : null;
+
+  const currentAvailableStock = activeVariant ? activeVariant.stock : (product.stock ?? 0);
+  const isInStock = currentAvailableStock > 0 && product.status !== 'out_of_stock';
   const rating = product.rating && product.rating > 0 ? product.rating.toFixed(1) : '4.8';
   const reviewCount = product.reviewCount ?? 0;
 
@@ -182,11 +203,26 @@ export const ProductDetailPage: React.FC = () => {
       : [selectedImage];
 
   const handleAddToCart = async () => {
+    if (product.colors && product.colors.length > 0 && !selectedColor) {
+      showToast('Please select a color before adding to cart.', 'error');
+      return;
+    }
+    if (product.sizes && product.sizes.length > 0 && !selectedSize) {
+      showToast('Please select a size before adding to cart.', 'error');
+      return;
+    }
+
     setCartItemsCount((prev) => prev + quantity);
     setCartTotal((prev) => prev + priceNum * quantity);
-    await addToCartApi({ productId: product.id, quantity });
+    await addToCartApi({
+      productId: product.id,
+      quantity,
+      color: selectedColor || undefined,
+      size: selectedSize || undefined,
+    });
     await loadCart();
-    showToast(`${product.name} (x${quantity}) added to cart!`);
+    const variantDetails = [selectedColor, selectedSize].filter(Boolean).join(' / ');
+    showToast(`${product.name}${variantDetails ? ` (${variantDetails})` : ''} added to cart!`);
   };
 
   const handleBuyNowKHQR = async () => {
@@ -197,7 +233,14 @@ export const ProductDetailPage: React.FC = () => {
   return (
     <>
       <div className="md:hidden">
-        <MobileProductDetailPage product={product} onAddToCart={handleAddToCart} />
+        <MobileProductDetailPage
+          product={product}
+          selectedColor={selectedColor}
+          setSelectedColor={setSelectedColor}
+          selectedSize={selectedSize}
+          setSelectedSize={setSelectedSize}
+          onAddToCart={handleAddToCart}
+        />
       </div>
       <div className="hidden md:block">
         <div className="bg-[#0f131d] font-sans text-on-surface antialiased min-h-screen flex flex-col">
@@ -320,6 +363,128 @@ export const ProductDetailPage: React.FC = () => {
                     ~៛ {khrPrice} KHR
                   </span>
                 </div>
+              </div>
+
+              {/* Color Selection */}
+              {product.colors && product.colors.length > 0 && (
+                <div className="flex flex-col gap-2 pt-1">
+                  <div className="flex items-center justify-between text-xs sm:text-sm">
+                    <span className="font-semibold text-slate-200">Color:</span>
+                    <span className="text-cyan-400 font-medium">
+                      {selectedColor ? resolveColor(selectedColor).displayName : 'Choose a color'}
+                    </span>
+                  </div>
+                  <div className="flex flex-wrap gap-2.5">
+                    {product.colors.map((color: string) => {
+                      const isSelected = selectedColor === color;
+                      const resolved = resolveColor(color);
+                      return (
+                        <button
+                          key={color}
+                          type="button"
+                          onClick={() => setSelectedColor(color)}
+                          className={`relative flex items-center gap-2.5 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer border ${
+                            isSelected
+                              ? 'bg-indigo-600/30 border-cyan-400 text-white shadow-[0_0_14px_rgba(6,182,212,0.4)] ring-1 ring-cyan-400'
+                              : 'bg-[#151924]/80 border-slate-700/70 text-slate-300 hover:border-slate-500 hover:text-white'
+                          }`}
+                        >
+                          <span
+                            className="w-4 h-4 rounded-full border border-white/30 shadow-sm shrink-0"
+                            style={{ backgroundColor: resolved.hexCode }}
+                          />
+                          <span>{resolved.displayName}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* Size Selection */}
+              {product.sizes && product.sizes.length > 0 && (
+                <div className="flex flex-col gap-2 pt-1">
+                  <div className="flex items-center justify-between text-xs sm:text-sm">
+                    <span className="font-semibold text-slate-200">Size:</span>
+                    <span className="text-cyan-400 font-medium">{selectedSize || 'Choose a size'}</span>
+                  </div>
+                  <div className="flex flex-wrap gap-2.5">
+                    {product.sizes.map((size: string) => {
+                      const isSelected = selectedSize === size;
+                      const sizeVariant = (product.variants && selectedColor)
+                        ? product.variants.find((v: any) => v.color === selectedColor && v.size === size)
+                        : null;
+                      const sizeStock = sizeVariant ? sizeVariant.stock : null;
+                      const isOutOfStock = sizeStock !== null && sizeStock <= 0;
+
+                      return (
+                        <button
+                          key={size}
+                          type="button"
+                          onClick={() => setSelectedSize(size)}
+                          className={`min-w-[46px] px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer border text-center flex flex-col items-center gap-0.5 ${
+                            isSelected
+                              ? 'bg-indigo-600/30 border-cyan-400 text-white shadow-[0_0_12px_rgba(6,182,212,0.35)] ring-1 ring-cyan-400'
+                              : isOutOfStock
+                              ? 'bg-[#151924]/40 border-slate-800 text-slate-600 line-through'
+                              : 'bg-[#151924]/80 border-slate-700/70 text-slate-300 hover:border-slate-500 hover:text-white'
+                          }`}
+                        >
+                          <span>{size}</span>
+                          {sizeStock !== null && (
+                            <span className={`text-[10px] font-normal ${isOutOfStock ? 'text-rose-500' : 'text-slate-400'}`}>
+                              {isOutOfStock ? 'Out' : `${sizeStock} left`}
+                            </span>
+                          )}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* Dynamic Stock Indicator Badge */}
+              <div className="flex items-center gap-2 pt-1">
+                <span className={`w-2.5 h-2.5 rounded-full ${isInStock ? 'bg-emerald-400 animate-pulse' : 'bg-rose-500'}`} />
+                <span className="text-xs font-medium text-slate-300">
+                  {selectedColor && selectedSize ? (
+                    isInStock ? (
+                      <span className="text-emerald-400 font-semibold">
+                        In Stock ({currentAvailableStock} units available for {selectedColor} / {selectedSize})
+                      </span>
+                    ) : (
+                      <span className="text-rose-400 font-semibold">
+                        Out of Stock for {selectedColor} / {selectedSize}
+                      </span>
+                    )
+                  ) : selectedColor && (!product.sizes || product.sizes.length === 0) ? (
+                    isInStock ? (
+                      <span className="text-emerald-400 font-semibold">
+                        In Stock ({currentAvailableStock} units available for {selectedColor})
+                      </span>
+                    ) : (
+                      <span className="text-rose-400 font-semibold">
+                        Out of Stock for {selectedColor}
+                      </span>
+                    )
+                  ) : selectedSize && (!product.colors || product.colors.length === 0) ? (
+                    isInStock ? (
+                      <span className="text-emerald-400 font-semibold">
+                        In Stock ({currentAvailableStock} units available for Size {selectedSize})
+                      </span>
+                    ) : (
+                      <span className="text-rose-400 font-semibold">
+                        Out of Stock for Size {selectedSize}
+                      </span>
+                    )
+                  ) : (
+                    <span>
+                      {product.colors && product.colors.length > 0 && (!product.sizes || product.sizes.length === 0)
+                        ? 'Select a color to check stock'
+                        : 'Select color and size to check stock'}
+                    </span>
+                  )}
+                </span>
               </div>
 
               {/* Quantity Stepper & Actions */}

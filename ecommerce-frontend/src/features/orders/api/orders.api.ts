@@ -5,6 +5,8 @@ export interface OrderDetailItem {
   id: string | number;
   productId: string | number;
   productNameSnapshot: string;
+  colorSnapshot?: string | null;
+  sizeSnapshot?: string | null;
   unitPrice: number;
   quantity: number;
   lineTotal: number;

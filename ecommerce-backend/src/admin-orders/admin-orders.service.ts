@@ -49,8 +49,20 @@ export class AdminOrdersService {
       }),
     ]);
 
+    const mappedOrders = orders.map((order: any) => ({
+      ...order,
+      id: order.id.toString(),
+      userId: order.userId.toString(),
+      addressId: order.addressId.toString(),
+      totalAmount: Number(order.totalAmount),
+      user: order.user ? {
+        ...order.user,
+        id: order.user.id.toString(),
+      } : undefined
+    }));
+
     return {
-      data: orders,
+      data: mappedOrders,
       meta: {
         total,
         page,

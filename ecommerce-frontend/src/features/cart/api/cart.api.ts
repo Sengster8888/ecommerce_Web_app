@@ -4,6 +4,8 @@ import { ENDPOINTS } from '../../../api/endpoints';
 export interface AddToCartDto {
   productId: string | number;
   quantity: number;
+  color?: string;
+  size?: string;
 }
 
 export const fetchCart = async () => {

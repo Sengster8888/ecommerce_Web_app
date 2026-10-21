@@ -53,7 +53,7 @@ export interface AuthContextType {
   isAuthenticated: boolean;
   isLoading: boolean;
   error: string | null;
-  login: (credentials: LoginCredentials) => Promise<void>;
+  login: (credentials: LoginCredentials) => Promise<User>;
   register: (data: RegisterData) => Promise<{ message: string; email: string }>;
   verifyOtp: (data: VerifyOtpData) => Promise<void>;
   forgotPassword: (data: ForgotPasswordData) => Promise<{ message: string }>;

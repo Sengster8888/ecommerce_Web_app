@@ -602,6 +602,20 @@ export const OrderDetailPage: React.FC = () => {
                             <h5 className="font-headline-sm text-headline-sm text-on-surface font-semibold truncate">
                               {item.productNameSnapshot}
                             </h5>
+                            {(item.colorSnapshot || item.sizeSnapshot) && (
+                              <div className="flex flex-wrap items-center gap-1.5 my-0.5">
+                                {item.colorSnapshot && (
+                                  <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-surface-container-high border border-white/5 text-slate-300">
+                                    Color: {item.colorSnapshot}
+                                  </span>
+                                )}
+                                {item.sizeSnapshot && (
+                                  <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-surface-container-high border border-white/5 text-slate-300">
+                                    Size: {item.sizeSnapshot}
+                                  </span>
+                                )}
+                              </div>
+                            )}
                             <p className="font-body-sm text-body-sm text-on-surface-variant">
                               Qty: {item.quantity} • ${uPrice.toFixed(2)}
                             </p>

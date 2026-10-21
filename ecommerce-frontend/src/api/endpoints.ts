@@ -51,6 +51,16 @@ export const ENDPOINTS = {
   ADMIN: {
     ORDERS: '/admin/orders',
     UPDATE_ORDER_STATUS: (id: string) => `/admin/orders/${id}/status`,
+    ADD_TRACKING_NOTE: (id: string) => `/orders/${id}/tracking-notes`,
+    DASHBOARD_OVERVIEW: '/admin/dashboard',
+    DASHBOARD_SALES: '/admin/dashboard/sales',
+    DASHBOARD_ORDERS: '/admin/dashboard/orders',
+    DASHBOARD_TOP_PRODUCTS: '/admin/dashboard/top-products',
+    DASHBOARD_LOW_STOCK: '/admin/dashboard/low-stock',
+    CATEGORIES: '/admin/categories',
+    CATEGORY_DETAIL: (id: string) => `/admin/categories/${id}`,
+    PRODUCTS: '/admin/products',
+    PRODUCT_DETAIL: (id: string) => `/admin/products/${id}`,
   },
   PAYMENTS: {
     INITIATE: '/payments',

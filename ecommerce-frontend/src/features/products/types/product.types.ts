@@ -15,6 +15,14 @@ export interface ProductImage {
   sortOrder?: number;
 }
 
+export interface ProductVariant {
+  id?: string | number;
+  productId?: string | number;
+  color: string;
+  size: string;
+  stock: number;
+}
+
 export interface Product {
   id: string | number;
   categoryId: string | number;
@@ -26,10 +34,13 @@ export interface Product {
   status: 'active' | 'inactive' | 'out_of_stock' | string;
   category?: Category;
   images?: ProductImage[];
+  variants?: ProductVariant[];
   createdAt?: string;
   updatedAt?: string;
 
   // Visual/Storefront enriched fields (fallback values supplied if not in DB)
+  colors?: string[];
+  sizes?: string[];
   discountPercentage?: number;
   discountEndDate?: string;
   rating?: number;

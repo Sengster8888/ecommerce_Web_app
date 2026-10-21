@@ -41,6 +41,13 @@ export class ProductsService {
       price: Number(product.price),
       rating,
       reviewCount,
+      variants: product.variants?.map((v: any) => ({
+        id: v.id?.toString(),
+        productId: v.productId?.toString(),
+        color: v.color,
+        size: v.size,
+        stock: Number(v.stock),
+      })),
       images: product.images?.map((img: any) => ({
         ...img,
         id: img.id?.toString(),
@@ -74,6 +81,8 @@ export class ProductsService {
         price: dto.price,
         stock: dto.stock,
         status: dto.status ?? 'active',
+        colors: dto.colors ?? [],
+        sizes: dto.sizes ?? [],
         categoryId: catId,
         images: dto.images ? {
           createMany: {
@@ -179,7 +188,13 @@ export class ProductsService {
   async findOne(id: bigint) {
     const product = await this.prisma.product.findUnique({
       where: { id },
-      include: { images: true, category: true, reviews: { select: { rating: true } }, discountProducts: { include: { discount: true } } },
+      include: {
+        images: true,
+        variants: true,
+        category: true,
+        reviews: { select: { rating: true } },
+        discountProducts: { include: { discount: true } },
+      },
     });
     if (!product) {
       throw new NotFoundException('Product not found.');
@@ -192,6 +207,7 @@ export class ProductsService {
       where: { slug },
       include: {
         images: { orderBy: { sortOrder: 'asc' } },
+        variants: true,
         category: true,
         reviews: { select: { rating: true } },
         discountProducts: { include: { discount: true } },
@@ -227,6 +243,8 @@ export class ProductsService {
         price: dto.price,
         stock: dto.stock,
         status: dto.status,
+        ...(dto.colors !== undefined ? { colors: dto.colors } : {}),
+        ...(dto.sizes !== undefined ? { sizes: dto.sizes } : {}),
         categoryId: catId,
       },
       include: { images: true, category: true, reviews: { select: { rating: true } }, discountProducts: { include: { discount: true } } },

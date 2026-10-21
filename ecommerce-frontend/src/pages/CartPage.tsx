@@ -158,6 +158,25 @@ export const CartPage: React.FC = () => {
                               <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold tracking-tight">
                                 {item.product?.name}
                               </h2>
+                              {(item.selectedColor || item.selectedSize) && (
+                                <div className="flex flex-wrap items-center gap-2 mt-1.5">
+                                  {item.selectedColor && (
+                                    <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-xs font-medium bg-surface-container-highest border border-white/10 text-slate-200">
+                                      <span className="text-slate-400">Color:</span>
+                                      {item.selectedColor.startsWith('#') && (
+                                        <span className="w-2.5 h-2.5 rounded-full border border-white/20" style={{ backgroundColor: item.selectedColor }} />
+                                      )}
+                                      <span className="font-semibold">{item.selectedColor}</span>
+                                    </span>
+                                  )}
+                                  {item.selectedSize && (
+                                    <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-xs font-medium bg-surface-container-highest border border-white/10 text-slate-200">
+                                      <span className="text-slate-400">Size:</span>
+                                      <span className="font-semibold">{item.selectedSize}</span>
+                                    </span>
+                                  )}
+                                </div>
+                              )}
                               <p className="font-body-sm text-body-sm text-on-surface-variant mt-1 line-clamp-2">
                                 {item.product?.description || '1-Year Cambodian Authorized Warranty Included'}
                               </p>

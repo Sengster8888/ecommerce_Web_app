@@ -1,15 +1,27 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { Product } from '../../features/products/types/product.types';
 import { MobileAppBar } from '../../components/layout/MobileAppBar';
 import { useWishlist } from '../../features/wishlist/context/WishlistContext';
+import { resolveColor } from '../../utils/color.utils';
 
 interface MobileProductDetailPageProps {
   product: Product;
+  selectedColor?: string;
+  setSelectedColor?: (color: string) => void;
+  selectedSize?: string;
+  setSelectedSize?: (size: string) => void;
   onAddToCart: () => void;
 }
 
-export const MobileProductDetailPage: React.FC<MobileProductDetailPageProps> = ({ product, onAddToCart }) => {
+export const MobileProductDetailPage: React.FC<MobileProductDetailPageProps> = ({
+  product,
+  selectedColor,
+  setSelectedColor,
+  selectedSize,
+  setSelectedSize,
+  onAddToCart,
+}) => {
   const navigate = useNavigate();
   const { toggleWishlist, isWishlisted } = useWishlist();
 
@@ -63,6 +75,71 @@ export const MobileProductDetailPage: React.FC<MobileProductDetailPageProps> = (
           ) : null}
         </div>
 
+        {/* Color Selector */}
+        {product.colors && product.colors.length > 0 && setSelectedColor && (
+          <div className="mb-4">
+            <div className="flex items-center justify-between text-xs font-semibold mb-2">
+              <span className="text-on-surface">Color</span>
+              <span className="text-primary">
+                {selectedColor ? resolveColor(selectedColor).displayName : 'Choose'}
+              </span>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {product.colors.map((color) => {
+                const isSelected = selectedColor === color;
+                const resolved = resolveColor(color);
+                return (
+                  <button
+                    key={color}
+                    type="button"
+                    onClick={() => setSelectedColor(color)}
+                    className={`flex items-center gap-2 px-3 py-1.5 rounded-xl text-xs font-medium border transition-all ${
+                      isSelected
+                        ? 'bg-primary/10 border-primary text-primary font-bold'
+                        : 'border-outline-variant text-on-surface hover:border-outline'
+                    }`}
+                  >
+                    <span
+                      className="w-3.5 h-3.5 rounded-full border border-black/15 shrink-0"
+                      style={{ backgroundColor: resolved.hexCode }}
+                    />
+                    <span>{resolved.displayName}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* Size Selector */}
+        {product.sizes && product.sizes.length > 0 && setSelectedSize && (
+          <div className="mb-4">
+            <div className="flex items-center justify-between text-xs font-semibold mb-2">
+              <span className="text-on-surface">Size</span>
+              <span className="text-primary">{selectedSize || 'Choose'}</span>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {product.sizes.map((size) => {
+                const isSelected = selectedSize === size;
+                return (
+                  <button
+                    key={size}
+                    type="button"
+                    onClick={() => setSelectedSize(size)}
+                    className={`min-w-[38px] px-3 py-1.5 rounded-xl text-xs font-medium border text-center transition-all ${
+                      isSelected
+                        ? 'bg-primary/10 border-primary text-primary font-bold'
+                        : 'border-outline-variant text-on-surface hover:border-outline'
+                    }`}
+                  >
+                    {size}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         {/* Description */}
         <p className="text-on-surface-variant text-sm leading-relaxed mb-6">
           {product.description}
@@ -97,7 +174,13 @@ export const MobileProductDetailPage: React.FC<MobileProductDetailPageProps> = (
       {/* Bottom Fixed Action Bar */}
       <div className="fixed bottom-0 w-full bg-surface pb-safe pt-2 px-5 shadow-[0_-10px_30px_rgba(0,0,0,0.03)] z-50">
         <div className="flex items-center gap-3 mb-4">
-          <button className="flex-1 bg-secondary-container hover:bg-secondary text-on-secondary-container hover:text-white h-14 rounded-2xl flex items-center justify-center gap-2 font-semibold text-lg transition-colors active:scale-95 shadow-md">
+          <button
+            onClick={() => {
+              onAddToCart();
+              navigate('/checkout');
+            }}
+            className="flex-1 bg-secondary-container hover:bg-secondary text-on-secondary-container hover:text-white h-14 rounded-2xl flex items-center justify-center gap-2 font-semibold text-lg transition-colors active:scale-95 shadow-md"
+          >
             <span className="material-symbols-outlined">shopping_bag</span>
             Buy Now
           </button>

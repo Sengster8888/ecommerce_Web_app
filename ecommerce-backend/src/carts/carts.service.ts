@@ -69,32 +69,60 @@ export class CartsService {
     // 2. Fetch or create the user's cart
     const cart = await this.getOrCreateCart(userId);
 
-    // 3. Check if product already exists in the cart to calculate target quantity
-    const existingCartItem = cart.items.find((item) => item.productId === prodId);
+    // 3. Check if product with the exact same color and size already exists in the cart
+    const selectedColor = dto.color || null;
+    const selectedSize = dto.size || null;
+
+    const existingCartItem = cart.items.find(
+      (item) =>
+        item.productId === prodId &&
+        (item.selectedColor || null) === selectedColor &&
+        (item.selectedSize || null) === selectedSize,
+    );
     const targetQuantity = existingCartItem 
       ? existingCartItem.quantity + dto.quantity 
       : dto.quantity;
 
-    // 4. Enforce inventory boundaries (Dynamically check stock levels)
+    // 4. Enforce inventory boundaries (Check variant-specific stock if available, else product stock)
+    if (selectedColor || selectedSize) {
+      const variant = await this.prisma.productVariant.findFirst({
+        where: {
+          productId: prodId,
+          ...(selectedColor ? { color: selectedColor } : { color: null }),
+          ...(selectedSize ? { size: selectedSize } : { size: null }),
+        },
+      });
+
+      if (variant && variant.stock < targetQuantity) {
+        const variantLabel = [selectedColor, selectedSize].filter(Boolean).join(' / ');
+        throw new BadRequestException(
+          `Insufficient stock for ${variantLabel}. Only ${variant.stock} available.`,
+        );
+      }
+    }
+
     if (product.stock < targetQuantity) {
       throw new BadRequestException(
         `Insufficient stock available. Only ${product.stock} item(s) remain in stock, but you requested ${targetQuantity} total in your cart.`,
       );
     }
 
-    // 5. Upsert the cart item
-    return this.prisma.cartItem.upsert({
-      where: {
-        cartId_productId: {
-          cartId: cart.id,
-          productId: prodId,
-        },
-      },
-      update: { quantity: targetQuantity },
-      create: {
+    // 5. Update if exists, or create new cart item
+    if (existingCartItem) {
+      return this.prisma.cartItem.update({
+        where: { id: existingCartItem.id },
+        data: { quantity: targetQuantity },
+        include: { product: true },
+      });
+    }
+
+    return this.prisma.cartItem.create({
+      data: {
         cartId: cart.id,
         productId: prodId,
         quantity: dto.quantity,
+        selectedColor,
+        selectedSize,
       },
       include: {
         product: true,

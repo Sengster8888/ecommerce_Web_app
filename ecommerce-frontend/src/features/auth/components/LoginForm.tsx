@@ -17,8 +17,12 @@ export const LoginForm: React.FC = () => {
     if (!email || !password) return;
 
     try {
-      await login({ email, password });
-      navigate('/');
+      const loggedInUser = await login({ email, password });
+      if (loggedInUser?.role?.toUpperCase() === 'ADMIN') {
+        navigate('/admin');
+      } else {
+        navigate('/');
+      }
     } catch (err) {
       // Error handled by AuthContext and displayed in UI
     }

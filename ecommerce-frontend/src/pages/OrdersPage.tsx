@@ -43,7 +43,8 @@ export const OrdersPage: React.FC = () => {
     setLoading(true);
     try {
       const orderList = await fetchMyOrdersApi();
-      const confirmedOrders = orderList.filter((o) => o.status === 'CONFIRMED');
+      // Show all orders that were successfully placed (not pending payment)
+      const confirmedOrders = orderList.filter((o) => o.status !== 'PENDING');
       setOrders(confirmedOrders);
 
       if (confirmedOrders.length > 0) {
@@ -185,7 +186,6 @@ export const OrdersPage: React.FC = () => {
 
   const orderNumDisplay = selectedOrder.orderNumber || `#ORD-${selectedOrder.id}`;
   const totalUsd = parsePrice(selectedOrder.totalAmount);
-  const totalKhr = Math.round(totalUsd * exchangeRate);
 
   return (
     <div className="min-h-screen bg-surface font-body-md text-on-surface flex flex-col justify-between antialiased">
@@ -204,14 +204,15 @@ export const OrdersPage: React.FC = () => {
                 <select
                   value={String(selectedOrder.id)}
                   onChange={(e) => handleSelectOrder(e.target.value)}
-                  className="w-full sm:w-auto bg-surface-container-high text-on-surface font-mono font-bold text-sm px-space-md py-space-xs rounded-xl border border-white/10 focus:outline-none focus:border-secondary cursor-pointer"
+                  className="w-full sm:w-auto bg-surface-container-high text-on-surface font-mono font-bold text-sm px-space-md py-space-xs rounded-xl border border-white/10 focus:outline-none focus:border-secondary cursor-pointer transition-colors"
                 >
                   {orders.map((ord) => (
                     <option key={ord.id} value={String(ord.id)} className="bg-[#171b26] text-white">
-                      {ord.orderNumber || `#ORD-${ord.id}`} — ${parsePrice(ord.totalAmount).toFixed(2)} ({ord.status})
+                      {ord.orderNumber || `#ORD-${ord.id}`} — ${parsePrice(ord.totalAmount).toFixed(2)} [ {ord.status} ]
                     </option>
                   ))}
                 </select>
+                
               </div>
             </div>
 
@@ -422,6 +423,8 @@ export const OrdersPage: React.FC = () => {
                   </p>
                 </div>
               </div>
+
+            
             </div>
 
             {/* Split Section: Telemetry Map & Recipient Details vs. Audit Log */}

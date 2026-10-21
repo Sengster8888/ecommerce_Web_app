@@ -87,10 +87,33 @@ export class OrdersService {
           },
         });
 
+        // Decrement variant stock if color or size is present
+        if (item.selectedColor || item.selectedSize) {
+          const v = await tx.productVariant.findFirst({
+            where: {
+              productId: product.id,
+              ...(item.selectedColor ? { color: item.selectedColor } : { color: null }),
+              ...(item.selectedSize ? { size: item.selectedSize } : { size: null }),
+            },
+          });
+          if (v) {
+            await tx.productVariant.update({
+              where: { id: v.id },
+              data: {
+                stock: {
+                  decrement: item.quantity,
+                },
+              },
+            });
+          }
+        }
+
         // Queue order item snapshot data
         orderItemsData.push({
           productId: product.id,
           productNameSnapshot: product.name,
+          colorSnapshot: item.selectedColor || null,
+          sizeSnapshot: item.selectedSize || null,
           unitPrice: itemPrice,
           quantity: item.quantity,
           lineTotal: lineTotal,
@@ -212,8 +235,7 @@ export class OrdersService {
   async getUserOrders(userId: string) {
     return this.prisma.order.findMany({
       where: { 
-        userId, 
-        status: 'CONFIRMED' 
+        userId
       },
       include: {
         items: {

@@ -18,6 +18,7 @@ import { DiscountsModule } from './discounts/discounts.module.js';
 import { ReviewsModule } from './reviews/reviews.module.js';
 import { AddressesModule } from './addresses/addresses.module.js';
 import { WishlistsModule } from './wishlists/wishlists.module.js';
+import { AdminModule } from './admin/admin.module.js';
 
 @Module({
   imports: [
@@ -41,6 +42,7 @@ import { WishlistsModule } from './wishlists/wishlists.module.js';
     ReviewsModule,
     AddressesModule,
     WishlistsModule,
+    AdminModule,
   ],
   controllers: [AppController],
   providers: [AppService],

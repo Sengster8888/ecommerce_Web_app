@@ -1,11 +1,11 @@
 import React, { useState, useEffect } from 'react';
-import { 
-  DollarSign, 
-  ShoppingBag, 
-  Users, 
-  Package, 
-  TrendingUp, 
-  AlertTriangle, 
+import {
+  DollarSign,
+  ShoppingBag,
+  Users,
+  Package,
+  TrendingUp,
+  AlertTriangle,
   ArrowUpRight,
   Calendar,
   Sparkles
@@ -32,7 +32,7 @@ const AdminDashboardPage: React.FC = () => {
           apiClient.get(ENDPOINTS.ADMIN.DASHBOARD_TOP_PRODUCTS),
           apiClient.get(ENDPOINTS.ADMIN.DASHBOARD_LOW_STOCK),
         ]);
-        
+
         setOverview(overviewRes.data);
         setRecentOrders(ordersRes.data);
         setTopProducts(topProductsRes.data);
@@ -47,43 +47,43 @@ const AdminDashboardPage: React.FC = () => {
   }, []);
 
   const orderColumns = [
-    { 
-      key: 'id', 
-      header: 'Order ID', 
+    {
+      key: 'id',
+      header: 'Order ID',
       render: (row: any) => (
         <span className="font-mono text-xs font-semibold text-indigo-400 bg-indigo-500/10 px-2.5 py-1 rounded-md border border-indigo-500/20">
           #{row.id.toString().padStart(4, '0')}
         </span>
       )
     },
-    { 
-      key: 'customer', 
-      header: 'Customer', 
+    {
+      key: 'customer',
+      header: 'Customer',
       render: (row: any) => (
         <span className="font-medium text-slate-200">
           {row.user?.name || row.user?.email || 'Guest'}
         </span>
       )
     },
-    { 
-      key: 'amount', 
-      header: 'Amount', 
+    {
+      key: 'amount',
+      header: 'Amount',
       render: (row: any) => (
         <span className="font-semibold text-emerald-400">
           ${Number(row.totalAmount).toFixed(2)}
         </span>
       )
     },
-    { 
-      key: 'status', 
-      header: 'Status', 
-      render: (row: any) => <StatusBadge status={row.status} /> 
+    {
+      key: 'status',
+      header: 'Status',
+      render: (row: any) => <StatusBadge status={row.status} />
     },
   ];
 
   const productColumns = [
-    { 
-      key: 'name', 
+    {
+      key: 'name',
       header: 'Product',
       render: (row: any) => (
         <span className="font-medium text-slate-200">
@@ -91,20 +91,20 @@ const AdminDashboardPage: React.FC = () => {
         </span>
       )
     },
-    { 
-      key: 'sold', 
-      header: 'Price / Value', 
+    {
+      key: 'sold',
+      header: 'Price / Value',
       render: (row: any) => (
         <span className="text-slate-400 text-sm">
           {row.price ? `$${Number(row.price).toFixed(2)}` : '—'}
         </span>
       )
-    }, 
+    },
   ];
 
   const lowStockColumns = [
-    { 
-      key: 'name', 
+    {
+      key: 'name',
       header: 'Product Name',
       render: (row: any) => (
         <span className="font-medium text-slate-200">
@@ -112,15 +112,15 @@ const AdminDashboardPage: React.FC = () => {
         </span>
       )
     },
-    { 
-      key: 'stock', 
-      header: 'Stock Level', 
+    {
+      key: 'stock',
+      header: 'Stock Level',
       render: (row: any) => (
         <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-rose-400 bg-rose-500/10 px-2.5 py-0.5 rounded-full border border-rose-500/20">
           <AlertTriangle size={12} />
           {row.stock} remaining
         </span>
-      ) 
+      )
     },
   ];
 
@@ -154,13 +154,13 @@ const AdminDashboardPage: React.FC = () => {
           <span>Last updated: Just now</span>
         </div>
       </div>
-      
+
       {/* 4 Stat Metric Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
         {/* Total Sales */}
-        <div 
+        <div
           className="admin-card admin-stat-card"
-          style={{ 
+          style={{
             '--stat-accent': '#10b981',
             '--stat-icon-bg': 'rgba(16, 185, 129, 0.12)'
           } as React.CSSProperties}
@@ -180,9 +180,9 @@ const AdminDashboardPage: React.FC = () => {
         </div>
 
         {/* Total Orders */}
-        <div 
+        <div
           className="admin-card admin-stat-card"
-          style={{ 
+          style={{
             '--stat-accent': '#3b82f6',
             '--stat-icon-bg': 'rgba(59, 130, 246, 0.12)'
           } as React.CSSProperties}
@@ -202,9 +202,9 @@ const AdminDashboardPage: React.FC = () => {
         </div>
 
         {/* Total Customers */}
-        <div 
+        <div
           className="admin-card admin-stat-card"
-          style={{ 
+          style={{
             '--stat-accent': '#8b5cf6',
             '--stat-icon-bg': 'rgba(139, 92, 246, 0.12)'
           } as React.CSSProperties}
@@ -224,9 +224,9 @@ const AdminDashboardPage: React.FC = () => {
         </div>
 
         {/* Total Products */}
-        <div 
+        <div
           className="admin-card admin-stat-card"
-          style={{ 
+          style={{
             '--stat-accent': '#f59e0b',
             '--stat-icon-bg': 'rgba(245, 158, 11, 0.12)'
           } as React.CSSProperties}
@@ -246,36 +246,7 @@ const AdminDashboardPage: React.FC = () => {
         </div>
       </div>
 
-      {/* Sales Visual Overview */}
-      <div className="admin-card">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-6">
-          <div>
-            <h2 className="text-lg font-bold text-white tracking-tight flex items-center gap-2">
-              Sales Performance
-            </h2>
-            <p className="text-xs text-slate-400">Monthly breakdown and volume estimation</p>
-          </div>
-          <div className="flex items-center gap-2 text-xs font-semibold bg-slate-800/60 border border-white/5 px-3 py-1.5 rounded-lg text-slate-300">
-            <span className="w-2 h-2 rounded-full bg-indigo-500"></span>
-            Current Period Trend
-          </div>
-        </div>
 
-        <div className="h-56 flex items-end justify-around gap-2 rounded-xl p-4 bg-slate-900/40 border border-white/5">
-          {[45, 75, 35, 95, 55, 115, 85, 145, 105, 160].map((h, i) => (
-            <div key={i} className="group relative flex-1 flex flex-col items-center justify-end h-full">
-              <div 
-                style={{ height: `${(h / 160) * 100}%` }}
-                className="w-full max-w-[42px] bg-gradient-to-t from-indigo-600/70 to-indigo-400 rounded-t-md opacity-80 transition-all duration-300 group-hover:opacity-100 group-hover:from-indigo-500 group-hover:to-indigo-300 cursor-pointer shadow-lg shadow-indigo-500/10"
-              />
-              <div className="absolute -top-9 opacity-0 group-hover:opacity-100 bg-slate-800 border border-white/10 px-2 py-1 rounded-md text-xs font-semibold text-white shadow-xl transition-all duration-200 pointer-events-none whitespace-nowrap z-20">
-                ${h * 100}
-              </div>
-            </div>
-          ))}
-        </div>
-      </div>
-      
       {/* 2 Column Table Split: Recent Orders & Top Products */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
         <div className="admin-card lg:col-span-2">
@@ -287,7 +258,7 @@ const AdminDashboardPage: React.FC = () => {
           </div>
           <AdminTable columns={orderColumns} data={recentOrders} keyExtractor={(row) => row.id} />
         </div>
-        
+
         <div className="admin-card">
           <div className="flex items-center justify-between mb-5">
             <div>

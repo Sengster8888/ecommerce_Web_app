@@ -3,9 +3,11 @@ import {
   NotFoundException,
   BadRequestException,
   ForbiddenException,
+  ConflictException,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { AddToCartDto } from './dto/add-to-cart.dto.js';
+import { UpdateCartItemDto } from './dto/update-cart-item.dto.js';
 
 @Injectable()
 export class CartsService {
@@ -130,8 +132,8 @@ export class CartsService {
     });
   }
 
-  // Update item quantity with dynamic stock level check
-  async updateCartItem(userId: string, itemId: bigint, quantity: number) {
+  // Update item quantity and/or selected variant with stock checks
+  async updateCartItem(userId: string, itemId: bigint, dto: UpdateCartItemDto) {
     // 1. Find the cart item first
     const cartItem = await this.prisma.cartItem.findUnique({
       where: { id: itemId },
@@ -150,17 +152,60 @@ export class CartsService {
       throw new ForbiddenException('Access Denied: You do not own this shopping cart.');
     }
 
-    // 3. Enforce inventory boundaries for the updated quantity
-    if (cartItem.product.stock < quantity) {
+    const selectedColor =
+      dto.color === undefined ? cartItem.selectedColor : dto.color || null;
+    const selectedSize =
+      dto.size === undefined ? cartItem.selectedSize : dto.size || null;
+
+    if (
+      (selectedColor !== cartItem.selectedColor ||
+        selectedSize !== cartItem.selectedSize)
+    ) {
+      const duplicateItem = await this.prisma.cartItem.findFirst({
+        where: {
+          cartId: cartItem.cartId,
+          productId: cartItem.productId,
+          selectedColor,
+          selectedSize,
+          id: { not: itemId },
+        },
+      });
+
+      if (duplicateItem) {
+        throw new ConflictException(
+          'An item with this product variant already exists in your cart.',
+        );
+      }
+    }
+
+    const variant =
+      selectedColor || selectedSize
+        ? await this.prisma.productVariant.findFirst({
+            where: {
+              productId: cartItem.productId,
+              color: selectedColor,
+              size: selectedSize,
+            },
+          })
+        : null;
+
+    if (variant && variant.stock < dto.quantity) {
+      const variantLabel = [selectedColor, selectedSize].filter(Boolean).join(' / ');
       throw new BadRequestException(
-        `Insufficient stock. Only ${cartItem.product.stock} item(s) are available, but you requested ${quantity}.`,
+        `Insufficient stock for ${variantLabel}. Only ${variant.stock} available.`,
       );
     }
 
-    // 4. Update the quantity
+    // Enforce both variant-specific and overall product inventory boundaries.
+    if (cartItem.product.stock < dto.quantity) {
+      throw new BadRequestException(
+        `Insufficient stock. Only ${cartItem.product.stock} item(s) are available, but you requested ${dto.quantity}.`,
+      );
+    }
+
     return this.prisma.cartItem.update({
       where: { id: itemId },
-      data: { quantity },
+      data: { quantity: dto.quantity, selectedColor, selectedSize },
       include: { product: true },
     });
   }

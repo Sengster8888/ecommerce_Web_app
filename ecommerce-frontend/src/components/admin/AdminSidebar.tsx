@@ -5,11 +5,12 @@ import {
   Package, 
   FolderTree, 
   ShoppingBag, 
+  Users, 
+  Percent, 
+  CreditCard,
   ChevronLeft, 
   ChevronRight, 
-  LogOut, 
-  Store,
-  Sparkles
+  LogOut 
 } from 'lucide-react';
 import { useAuth } from '../../features/auth/hooks/useAuth';
 import { useAdminSidebar } from './AdminSidebarContext';
@@ -78,6 +79,21 @@ export const AdminSidebar: React.FC = () => {
           to: '/admin/orders',
           label: 'Orders',
           icon: <ShoppingBag size={20} />,
+        },
+        {
+          to: '/admin/customers',
+          label: 'Customers',
+          icon: <Users size={20} />,
+        },
+        {
+          to: '/admin/discounts',
+          label: 'Discounts',
+          icon: <Percent size={20} />,
+        },
+        {
+          to: '/admin/payments',
+          label: 'Payments',
+          icon: <CreditCard size={20} />,
         },
       ],
     },

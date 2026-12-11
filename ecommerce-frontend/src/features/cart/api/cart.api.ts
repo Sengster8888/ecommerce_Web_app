@@ -8,6 +8,12 @@ export interface AddToCartDto {
   size?: string;
 }
 
+export interface UpdateCartItemDto {
+  quantity: number;
+  color?: string | null;
+  size?: string | null;
+}
+
 export const fetchCart = async () => {
   try {
     const response = await apiClient.get(ENDPOINTS.CART.GET);
@@ -39,9 +45,12 @@ export const addToCartApi = async (dto: AddToCartDto) => {
   }
 };
 
-export const updateCartItemApi = async (itemId: string | number, quantity: number) => {
+export const updateCartItemApi = async (
+  itemId: string | number,
+  dto: UpdateCartItemDto,
+) => {
   try {
-    const response = await apiClient.patch(ENDPOINTS.CART.UPDATE(String(itemId)), { quantity });
+    const response = await apiClient.put(ENDPOINTS.CART.UPDATE(String(itemId)), dto);
     return response.data;
   } catch (error) {
     console.error('Failed to update cart item:', error);

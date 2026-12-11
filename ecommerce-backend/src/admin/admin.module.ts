@@ -11,9 +11,10 @@ import { AuthModule } from '../auth/auth.module.js';
 import { DashboardService } from './dashboard/dashboard.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CloudinaryModule } from '../cloudinary/cloudinary.module.js';
+import { DiscountsModule } from '../discounts/discounts.module.js';
 
 @Module({
-  imports: [AuthModule, CloudinaryModule],
+  imports: [AuthModule, CloudinaryModule, DiscountsModule],
   controllers: [
     DashboardController, 
     ProductsController, 
@@ -27,3 +28,4 @@ import { CloudinaryModule } from '../cloudinary/cloudinary.module.js';
   providers: [DashboardService, PrismaService]
 })
 export class AdminModule {}
+

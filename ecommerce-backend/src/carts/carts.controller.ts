@@ -2,6 +2,7 @@ import {
   Controller,
   Get,
   Post,
+  Put,
   Patch,
   Delete,
   Body,
@@ -37,15 +38,25 @@ export class CartsController {
     return this.cartsService.addItemToCart(userId, addToCartDto);
   }
 
-  // 3. Update the quantity of an item in the cart
-  @Patch('items/:itemId')
-  async updateItemQuantity(
+  // 3. Update an item quantity and/or variant
+  @Put('items/:itemId')
+  async replaceItem(
     @Req() request: Request,
     @Param('itemId') itemId: string,
     @Body() updateCartItemDto: UpdateCartItemDto,
   ) {
     const userId = (request.user as any).id;
-    return this.cartsService.updateCartItem(userId, BigInt(itemId), updateCartItemDto.quantity);
+    return this.cartsService.updateCartItem(userId, BigInt(itemId), updateCartItemDto);
+  }
+
+  @Patch('items/:itemId')
+  async updateItem(
+    @Req() request: Request,
+    @Param('itemId') itemId: string,
+    @Body() updateCartItemDto: UpdateCartItemDto,
+  ) {
+    const userId = (request.user as any).id;
+    return this.cartsService.updateCartItem(userId, BigInt(itemId), updateCartItemDto);
   }
 
   // 4. Remove a single item from the cart

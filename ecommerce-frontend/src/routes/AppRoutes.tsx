@@ -60,6 +60,9 @@ import AdminDashboardPage from '../pages/admin/AdminDashboardPage';
 import AdminProductsPage from '../pages/admin/AdminProductsPage';
 import AdminCategoriesPage from '../pages/admin/AdminCategoriesPage';
 import AdminOrdersPage from '../pages/admin/AdminOrdersPage';
+import AdminCustomersPage from '../pages/admin/AdminCustomersPage';
+import AdminDiscountsPage from '../pages/admin/AdminDiscountsPage';
+import AdminPaymentsPage from '../pages/admin/AdminPaymentsPage';
 import { AdminLayout } from '../components/admin/AdminLayout';
 import WishlistPage from '../pages/WishlistPage';
 import { ProtectedRoute } from './ProtectedRoute';
@@ -152,6 +155,9 @@ export const AppRoutes: React.FC = () => {
         <Route path="products" element={<AdminProductsPage />} />
         <Route path="categories" element={<AdminCategoriesPage />} />
         <Route path="orders" element={<AdminOrdersPage />} />
+        <Route path="customers" element={<AdminCustomersPage />} />
+        <Route path="discounts" element={<AdminDiscountsPage />} />
+        <Route path="payments" element={<AdminPaymentsPage />} />
       </Route>
 
       {/* Catch-all 404 */}

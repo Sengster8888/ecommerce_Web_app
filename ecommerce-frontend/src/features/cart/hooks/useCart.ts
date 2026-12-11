@@ -62,7 +62,7 @@ export const useCart = () => {
 
     setUpdatingItemId(itemId);
     try {
-      await updateCartItemApi(itemId, newQuantity);
+      await updateCartItemApi(itemId, { quantity: newQuantity });
       setCartItems((prev) =>
         prev.map((item) => (String(item.id) === String(itemId) ? { ...item, quantity: newQuantity } : item))
       );

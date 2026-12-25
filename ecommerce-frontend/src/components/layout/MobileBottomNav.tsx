@@ -1,7 +1,7 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { motion } from 'framer-motion';
-import { fetchCart } from '../../features/cart/api/cart.api';
+import { useCart } from '../../features/cart/hooks/useCart';
 
 const navItems = [
   { id: 'home', label: 'Home', icon: 'home', path: '/' },
@@ -14,22 +14,10 @@ const navItems = [
 export const MobileBottomNav: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
-  const [cartCount, setCartCount] = useState(0);
-
-  useEffect(() => {
-    const loadCart = async () => {
-      try {
-        const cart = await fetchCart();
-        if (cart && cart.items) {
-          setCartCount(cart.items.reduce((acc: number, item: any) => acc + item.quantity, 0));
-        }
-      } catch (err) { }
-    };
-    loadCart();
-  }, [location.pathname]); // Refresh cart when navigating
+  const { totalCount: cartCount } = useCart();
 
   return (
-    <nav className="fixed bottom-0 w-full z-50 pb-safe bg-surface-container-low/90 backdrop-blur-xl shadow-[0_-4px_24px_rgba(0,0,0,0.7)] md:hidden">
+    <nav className="fixed bottom-0 w-full z-50 pb-safe bg-surface-container-low/95 backdrop-blur-xl border-t border-outline-variant/30 dark:shadow-[0_-4px_24px_rgba(0,0,0,0.7)] light:shadow-[0_-4px_16px_rgba(15,23,42,0.08)] md:hidden transition-colors">
       <div className="flex justify-around items-center h-16 px-space-xs">
         {navItems.map((item) => {
           const isActive = item.path === '/'

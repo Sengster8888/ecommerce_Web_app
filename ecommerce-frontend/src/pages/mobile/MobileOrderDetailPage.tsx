@@ -4,6 +4,7 @@ import { QRCodeSVG } from 'qrcode.react';
 import { useOrderDetail } from '../../features/orders/hooks/useOrderDetail';
 import { downloadInvoicePdf } from '../../features/orders/api/orders.api';
 import CenterQRImage from '../../assets/image.png';
+import { ThemeToggleButton } from '../../components/common/ThemeToggleButton';
 
 const MobileOrderDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -132,7 +133,7 @@ const MobileOrderDetailPage: React.FC = () => {
   // KHQR Pending Payment Screen
   return (
     <div className="bg-surface text-on-surface font-body-md min-h-screen flex flex-col selection:bg-primary-container selection:text-on-primary-container">
-      <header className="fixed top-0 inset-x-0 z-50 bg-surface-container-lowest/80 backdrop-blur-xl shadow-[0_4px_20px_-2px_rgba(0,0,0,0.5)] pt-safe">
+      <header className="fixed top-0 inset-x-0 z-50 bg-surface-container-lowest/85 backdrop-blur-xl border-b border-outline-variant/30 dark:shadow-[0_4px_20px_-2px_rgba(0,0,0,0.5)] light:shadow-sm pt-safe transition-colors">
         <div className="h-16 px-container-padding-mobile flex items-center justify-between">
           <div className="flex items-center gap-space-xs">
             <button aria-label="Go back" className="min-w-[48px] min-h-[48px] w-12 h-12 flex items-center justify-center text-on-surface hover:text-primary active:scale-95 transition-all -ml-space-xs" onClick={() => navigate(-1)}>
@@ -140,6 +141,7 @@ const MobileOrderDetailPage: React.FC = () => {
             </button>
             <h1 className="font-headline-md text-headline-md tracking-tight text-on-surface truncate max-w-[190px]">Khqr Checkout Payment</h1>
           </div>
+          <ThemeToggleButton variant="icon" size="sm" />
         </div>
       </header>
 

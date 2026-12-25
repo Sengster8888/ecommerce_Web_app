@@ -1,12 +1,15 @@
 import { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { fetchCart } from '../../cart/api/cart.api';
+import { useCart } from '../../cart/hooks/useCart';
 import {
   fetchUserAddresses,
   createAddressApi,
   validateDiscountApi,
+  estimateShippingApi,
   submitCheckoutApi,
 } from '../api/checkout.api';
+import type { ShippingEstimate } from '../api/checkout.api';
 import type { Address, CreateAddressDto, CheckoutPaymentMethod } from '../types/checkout.types';
 import { parsePrice } from '../../../utils/price.utils';
 
@@ -15,6 +18,7 @@ export const exchangeRate = 4100; // 1 USD = 4,100 KHR
 export const useCheckout = () => {
   const navigate = useNavigate();
   const location = useLocation();
+  const { refreshCart } = useCart();
 
   const [cartItems, setCartItems] = useState<any[]>([]);
   const [cartLoading, setCartLoading] = useState(true);
@@ -30,6 +34,7 @@ export const useCheckout = () => {
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [shippingEstimate, setShippingEstimate] = useState<ShippingEstimate | null>(null);
 
   // New Address Form State
   const [showNewAddressForm, setShowNewAddressForm] = useState(false);
@@ -131,8 +136,46 @@ export const useCheckout = () => {
 
   const totalCount = cartItems.reduce((acc, item) => acc + item.quantity, 0);
 
-  // Shipping Fee (Flat rate $0.00 / Free shipping)
-  const shippingFee = 0;
+  // Province-based shipping fee synced with backend
+  const selectedAddress = addresses.find((a) => String(a.id) === String(selectedAddressId));
+
+  useEffect(() => {
+    if (subtotal <= 0) {
+      setShippingEstimate(null);
+      return;
+    }
+
+    let cancelled = false;
+    const fetchEstimate = async () => {
+      const estimate = await estimateShippingApi({
+        addressId: selectedAddressId ?? undefined,
+        province: selectedAddress?.province,
+        subtotal,
+      });
+      if (!cancelled && estimate) {
+        setShippingEstimate(estimate);
+      }
+    };
+
+    fetchEstimate();
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedAddressId, selectedAddress?.province, subtotal]);
+
+  // Fallback mirrors backend defaults ($2 Phnom Penh, $3.50 provinces, free >= $50)
+  const fallbackShippingFee = (() => {
+    if (subtotal <= 0 || subtotal >= 50) return 0;
+    const prov = (selectedAddress?.province || 'Phnom Penh').toLowerCase();
+    return prov.includes('phnom penh') || prov.includes('ភ្នំពេញ') ? 2 : 3.5;
+  })();
+
+  const shippingFee = shippingEstimate ? shippingEstimate.shippingFee : fallbackShippingFee;
+  const isFreeShipping = shippingEstimate ? shippingEstimate.isFreeShipping : shippingFee === 0;
+  const freeShippingThreshold = shippingEstimate ? shippingEstimate.freeShippingThreshold : 50;
+  const remainingForFreeShipping = shippingEstimate
+    ? shippingEstimate.remainingForFreeShipping
+    : Math.max(0, Number((50 - subtotal).toFixed(2)));
 
   // Final Total
   const finalTotalUsd = Math.max(0, subtotal - discountAmount + shippingFee);
@@ -224,6 +267,9 @@ export const useCheckout = () => {
         promoCode: validPromoCode || undefined,
       });
 
+      // Refresh global cart state immediately (COD clears cart on checkout)
+      void refreshCart(true);
+
       // Redirect to Order Detail / Confirmation page
       if (order && order.id) {
         navigate(`/orders/${order.id}`);
@@ -253,6 +299,9 @@ export const useCheckout = () => {
     subtotal,
     totalCount,
     shippingFee,
+    isFreeShipping,
+    freeShippingThreshold,
+    remainingForFreeShipping,
     finalTotalUsd,
     finalTotalKhr,
     handleApplyPromo,

@@ -1,4 +1,4 @@
-import { Controller, Post, Get, Param, Body, UseGuards, Req, Res, NotFoundException } from '@nestjs/common';
+import { Controller, Post, Get, Param, Query, Body, UseGuards, Req, Res, NotFoundException } from '@nestjs/common';
 import { OrdersService } from './orders.service.js';
 import { InvoicesService } from './invoices.service.js';
 import { CheckoutDto } from './dto/checkout.dto.js';
@@ -17,6 +17,22 @@ export class OrdersController {
   async checkout(@Req() req: Request, @Body() dto: CheckoutDto) {
     const userId = (req.user as any).id;
     return this.ordersService.checkout(userId, dto);
+  }
+
+  @Get('shipping-estimate')
+  async getShippingEstimate(
+    @Req() req: Request,
+    @Query('addressId') addressId?: string,
+    @Query('province') province?: string,
+    @Query('subtotal') subtotal?: string,
+  ) {
+    const userId = (req.user as any).id;
+    return this.ordersService.estimateShipping(
+      userId,
+      addressId,
+      province,
+      subtotal ? Number(subtotal) : 0,
+    );
   }
 
   @Get()

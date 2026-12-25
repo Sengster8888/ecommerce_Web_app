@@ -1,7 +1,8 @@
-import React, { useState, useMemo, useEffect, useCallback } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useProducts, useCategories, usePopularProducts, useDiscountedProducts } from '../features/products/hooks/useProducts';
-import { fetchCart, addToCartApi } from '../features/cart/api/cart.api';
+import { useCart } from '../features/cart/hooks/useCart';
+import { useAuth } from '../features/auth/hooks/useAuth';
 import type { Product } from '../features/products/types/product.types';
 import { parsePrice } from '../utils/price.utils';
 
@@ -17,6 +18,8 @@ import { ToastNotification } from '../components/storefront/ToastNotification';
 
 export const ProductsPage: React.FC = () => {
   const navigate = useNavigate();
+  const { isAuthenticated } = useAuth();
+  const { addToCart } = useCart();
   const { categories } = useCategories();
   const { products, loading, error, params, setParams } = useProducts({ page: 1, limit: 50 });
   const { products: popularProducts, loading: loadingPopular } = usePopularProducts(10);
@@ -25,33 +28,8 @@ export const ProductsPage: React.FC = () => {
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [quickViewProduct, setQuickViewProduct] = useState<Product | null>(null);
-  const [cartItemsCount, setCartItemsCount] = useState<number>(0);
-  const [cartTotal, setCartTotal] = useState<number>(0.0);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [isToastVisible, setIsToastVisible] = useState<boolean>(false);
-
-  // Load existing cart on mount
-  const loadCart = useCallback(async () => {
-    try {
-      const cart = await fetchCart();
-      if (cart && cart.items) {
-        let count = 0;
-        let total = 0;
-        cart.items.forEach((item: any) => {
-          count += item.quantity;
-          total += parsePrice(item.product?.price || 0) * item.quantity;
-        });
-        setCartItemsCount(count);
-        setCartTotal(total);
-      }
-    } catch (err) {
-      console.warn('Failed to load cart on mount:', err);
-    }
-  }, []);
-
-  useEffect(() => {
-    loadCart();
-  }, [loadCart]);
 
   // Directly filter & sort real backend products array
   const displayProducts = useMemo(() => {
@@ -117,13 +95,16 @@ export const ProductsPage: React.FC = () => {
 
   // Cart action handlers
   const handleAddToCart = async (product: Product, quantity: number = 1) => {
-    const pPrice = parsePrice(product.price);
-    setCartItemsCount((prev) => prev + quantity);
-    setCartTotal((prev) => prev + pPrice * quantity);
-
-    await addToCartApi({ productId: product.id, quantity });
-    await loadCart();
-    showToast(`${product.name} (x${quantity}) added to cart!`);
+    if (!isAuthenticated) {
+      navigate('/login');
+      return;
+    }
+    try {
+      await addToCart({ productId: product.id, quantity }, product);
+      showToast(`${product.name} (x${quantity}) added to cart!`);
+    } catch (err: any) {
+      showToast(err?.response?.data?.message || 'Could not add item to cart.');
+    }
   };
 
   const handleBuyNowKHQR = async (product: Product, quantity: number = 1) => {
@@ -143,8 +124,6 @@ export const ProductsPage: React.FC = () => {
         onSelectCategory={setSelectedCategory}
         searchQuery={searchQuery}
         onSearchChange={setSearchQuery}
-        cartCount={cartItemsCount}
-        cartTotal={cartTotal}
       />
 
       <main className="w-full pt-20 bg-surface flex-1 flex flex-col">

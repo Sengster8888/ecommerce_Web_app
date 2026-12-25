@@ -19,7 +19,10 @@ export const CartPage: React.FC = () => {
     setPromoCode,
     appliedPromo,
     promoError,
+    cartError,
+    clearCartError,
     handleUpdateQuantity,
+    handleUpdateVariant,
     handleRemoveItem,
     handleClearCart,
     handleApplyPromo,
@@ -41,7 +44,10 @@ export const CartPage: React.FC = () => {
           setPromoCode={setPromoCode}
           appliedPromo={appliedPromo}
           promoError={promoError}
+          cartError={cartError}
+          clearCartError={clearCartError}
           handleUpdateQuantity={handleUpdateQuantity}
+          handleUpdateVariant={handleUpdateVariant}
           handleRemoveItem={handleRemoveItem}
           handleClearCart={handleClearCart}
           handleApplyPromo={handleApplyPromo}
@@ -111,6 +117,18 @@ export const CartPage: React.FC = () => {
               </div>
 
               {/* Cart Item Cards List */}
+              {cartError && (
+                <div className="mb-space-md p-space-sm rounded-xl bg-error/15 border border-error/30 text-error text-sm flex items-center justify-between gap-3">
+                  <span>{cartError}</span>
+                  <button
+                    type="button"
+                    onClick={clearCartError}
+                    className="text-xs font-semibold underline cursor-pointer shrink-0"
+                  >
+                    Dismiss
+                  </button>
+                </div>
+              )}
               {loading ? (
                 <div className="p-space-2xl bg-surface-container-low rounded-xl text-center text-on-surface-variant">
                   <span className="material-symbols-outlined text-4xl animate-spin text-primary mb-2 block">
@@ -158,23 +176,75 @@ export const CartPage: React.FC = () => {
                               <h2 className="font-headline-sm text-headline-sm text-on-surface font-semibold tracking-tight">
                                 {item.product?.name}
                               </h2>
-                              {(item.selectedColor || item.selectedSize) && (
-                                <div className="flex flex-wrap items-center gap-2 mt-1.5">
-                                  {item.selectedColor && (
-                                    <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-xs font-medium bg-surface-container-highest border border-white/10 text-slate-200">
-                                      <span className="text-slate-400">Color:</span>
+                              {((item.product?.colors?.length ?? 0) > 0 ||
+                                (item.product?.sizes?.length ?? 0) > 0 ||
+                                item.selectedColor ||
+                                item.selectedSize) && (
+                                <div className="flex flex-wrap items-center gap-2 mt-2">
+                                  {(item.product?.colors?.length ?? 0) > 0 ? (
+                                    <label className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md text-xs font-medium bg-surface-container-highest border border-outline-variant/40 text-on-surface">
+                                      <span className="text-on-surface-variant">Color:</span>
+                                      <select
+                                        aria-label="Select color"
+                                        disabled={isUpdating}
+                                        value={item.selectedColor || ''}
+                                        onChange={(e) =>
+                                          handleUpdateVariant(item.id, {
+                                            quantity: item.quantity,
+                                            color: e.target.value || null,
+                                            size: item.selectedSize ?? null,
+                                          })
+                                        }
+                                        className="bg-transparent text-on-surface font-semibold focus:outline-none cursor-pointer"
+                                      >
+                                        {!item.selectedColor && <option value="">Select</option>}
+                                        {item.product.colors.map((c: string) => (
+                                          <option key={c} value={c}>
+                                            {c}
+                                          </option>
+                                        ))}
+                                      </select>
+                                    </label>
+                                  ) : item.selectedColor ? (
+                                    <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-xs font-medium bg-surface-container-highest border border-outline-variant/40 text-on-surface">
+                                      <span className="text-on-surface-variant">Color:</span>
                                       {item.selectedColor.startsWith('#') && (
-                                        <span className="w-2.5 h-2.5 rounded-full border border-white/20" style={{ backgroundColor: item.selectedColor }} />
+                                        <span className="w-2.5 h-2.5 rounded-full border border-outline-variant" style={{ backgroundColor: item.selectedColor }} />
                                       )}
                                       <span className="font-semibold">{item.selectedColor}</span>
                                     </span>
-                                  )}
-                                  {item.selectedSize && (
-                                    <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-xs font-medium bg-surface-container-highest border border-white/10 text-slate-200">
-                                      <span className="text-slate-400">Size:</span>
+                                  ) : null}
+
+                                  {(item.product?.sizes?.length ?? 0) > 0 ? (
+                                    <label className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md text-xs font-medium bg-surface-container-highest border border-outline-variant/40 text-on-surface">
+                                      <span className="text-on-surface-variant">Size:</span>
+                                      <select
+                                        aria-label="Select size"
+                                        disabled={isUpdating}
+                                        value={item.selectedSize || ''}
+                                        onChange={(e) =>
+                                          handleUpdateVariant(item.id, {
+                                            quantity: item.quantity,
+                                            color: item.selectedColor ?? null,
+                                            size: e.target.value || null,
+                                          })
+                                        }
+                                        className="bg-transparent text-on-surface font-semibold focus:outline-none cursor-pointer"
+                                      >
+                                        {!item.selectedSize && <option value="">Select</option>}
+                                        {item.product.sizes.map((s: string) => (
+                                          <option key={s} value={s}>
+                                            {s}
+                                          </option>
+                                        ))}
+                                      </select>
+                                    </label>
+                                  ) : item.selectedSize ? (
+                                    <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-xs font-medium bg-surface-container-highest border border-outline-variant/40 text-on-surface">
+                                      <span className="text-on-surface-variant">Size:</span>
                                       <span className="font-semibold">{item.selectedSize}</span>
                                     </span>
-                                  )}
+                                  ) : null}
                                 </div>
                               )}
                               <p className="font-body-sm text-body-sm text-on-surface-variant mt-1 line-clamp-2">

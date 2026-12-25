@@ -1,7 +1,8 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { usePopularProducts, useDiscountedProducts } from '../../features/products/hooks/useProducts';
-import { fetchCart, addToCartApi } from '../../features/cart/api/cart.api';
+import { useCart } from '../../features/cart/hooks/useCart';
+import { useAuth } from '../../features/auth/hooks/useAuth';
 import { parsePrice } from '../../utils/price.utils';
 import type { Product } from '../../features/products/types/product.types';
 import { MobileAppBar } from '../../components/layout/MobileAppBar';
@@ -23,7 +24,8 @@ const MobileCollectionPage: React.FC = () => {
   const products = isTrending ? popularHook.products : (isDiscounted ? discountHook.products : []);
   const loading = isTrending ? popularHook.loading : (isDiscounted ? discountHook.loading : false);
 
-  const [, setCartCount] = useState(0);
+  const { isAuthenticated } = useAuth();
+  const { addToCart } = useCart();
   const [toastMessage, setToastMessage] = useState<{title: string; desc: string} | null>(null);
 
   const showToast = (title: string, desc: string) => {
@@ -33,24 +35,17 @@ const MobileCollectionPage: React.FC = () => {
     }, 2800);
   };
 
-  const loadCart = async () => {
-    try {
-      const cart = await fetchCart();
-      if (cart && cart.items) {
-        setCartCount(cart.items.reduce((acc: number, item: any) => acc + item.quantity, 0));
-      }
-    } catch (err) {}
-  };
-
-  useEffect(() => {
-    loadCart();
-  }, []);
-
   const handleAddToCart = async (product: Product, quantity: number = 1) => {
-    setCartCount((prev) => prev + quantity);
-    await addToCartApi({ productId: product.id, quantity });
-    await loadCart();
-    showToast(`${product.name.split(' ')[0]} added!`, 'Bakong KHQR checkout ready');
+    if (!isAuthenticated) {
+      navigate('/login');
+      return;
+    }
+    try {
+      await addToCart({ productId: product.id, quantity }, product);
+      showToast(`${product.name.split(' ')[0]} added!`, 'Bakong KHQR checkout ready');
+    } catch (err: any) {
+      showToast('Unable to add item', err?.response?.data?.message || 'Please check stock availability');
+    }
   };
 
   const title = isTrending ? "Trending Products" : (isDiscounted ? "Flash Sale" : "Products");
@@ -125,16 +120,24 @@ const MobileCollectionPage: React.FC = () => {
         )}
       </main>
       
-      {/* Toast Notification */}
+      {/* Clean Top Toast Notification */}
       {toastMessage && (
-        <div className="fixed top-20 inset-x-4 z-50 flex justify-center animate-in slide-in-from-top-4 fade-in duration-300">
-          <div className="bg-surface-container-high border border-primary/20 shadow-[0_8px_30px_rgba(0,0,0,0.5)] rounded-2xl p-space-sm flex items-center gap-space-sm min-w-[280px]">
-            <div className="w-10 h-10 rounded-full bg-primary-container/20 flex items-center justify-center text-primary shrink-0">
-              <span className="material-symbols-outlined">check_circle</span>
-            </div>
-            <div className="flex flex-col">
-              <span className="font-label-lg text-label-lg text-on-surface font-bold">{toastMessage.title}</span>
-              <span className="font-body-sm text-body-sm text-on-surface-variant">{toastMessage.desc}</span>
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed top-20 inset-x-4 z-50 flex justify-center pointer-events-none"
+        >
+          <div className="flex items-center gap-2.5 max-w-sm w-full px-4 py-3 rounded-2xl bg-surface-container-low/95 backdrop-blur-xl border border-tertiary/40 dark:shadow-[0_12px_32px_rgba(0,0,0,0.55)] light:shadow-[0_10px_28px_rgba(15,23,42,0.14)]">
+            <span className="w-7 h-7 rounded-full bg-tertiary/15 text-tertiary flex items-center justify-center shrink-0">
+              <span className="material-symbols-outlined text-[18px]">check_circle</span>
+            </span>
+            <div className="flex flex-col min-w-0">
+              <span className="font-label-md text-[13px] font-semibold text-on-surface truncate">
+                {toastMessage.title}
+              </span>
+              <span className="font-body-sm text-[11px] text-on-surface-variant truncate">
+                {toastMessage.desc}
+              </span>
             </div>
           </div>
         </div>

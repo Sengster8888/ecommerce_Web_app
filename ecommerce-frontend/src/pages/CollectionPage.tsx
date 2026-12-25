@@ -1,7 +1,8 @@
-import React, { useState, useEffect } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import React, { useState } from 'react';
+import { useSearchParams, useNavigate } from 'react-router-dom';
 import { usePopularProducts, useDiscountedProducts } from '../features/products/hooks/useProducts';
-import { fetchCart, addToCartApi } from '../features/cart/api/cart.api';
+import { useCart } from '../features/cart/hooks/useCart';
+import { useAuth } from '../features/auth/hooks/useAuth';
 import type { Product } from '../features/products/types/product.types';
 
 import { StorefrontHeader } from '../components/storefront/StorefrontHeader';
@@ -26,7 +27,9 @@ const CollectionPage: React.FC = () => {
   const products = isTrending ? popularHook.products : (isDiscounted ? discountHook.products : []);
   const loading = isTrending ? popularHook.loading : (isDiscounted ? discountHook.loading : false);
 
-  const [, setCartCount] = useState(0);
+  const navigate = useNavigate();
+  const { isAuthenticated } = useAuth();
+  const { addToCart } = useCart();
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [isToastVisible, setIsToastVisible] = useState(false);
 
@@ -38,24 +41,17 @@ const CollectionPage: React.FC = () => {
     }, 2800);
   };
 
-  const loadCart = async () => {
-    try {
-      const cart = await fetchCart();
-      if (cart && cart.items) {
-        setCartCount(cart.items.reduce((acc: number, item: any) => acc + item.quantity, 0));
-      }
-    } catch (err) {}
-  };
-
-  useEffect(() => {
-    loadCart();
-  }, []);
-
   const handleAddToCart = async (product: Product, quantity: number = 1) => {
-    setCartCount((prev) => prev + quantity);
-    await addToCartApi({ productId: product.id, quantity });
-    await loadCart();
-    showToast(`${product.name} added to cart!`);
+    if (!isAuthenticated) {
+      navigate('/login');
+      return;
+    }
+    try {
+      await addToCart({ productId: product.id, quantity }, product);
+      showToast(`${product.name} added to cart!`);
+    } catch (err: any) {
+      showToast(err?.response?.data?.message || 'Could not add item to cart.');
+    }
   };
 
   return (

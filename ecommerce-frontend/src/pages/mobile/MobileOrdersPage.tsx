@@ -10,8 +10,9 @@ import {
 } from '../../features/orders/api/orders.api';
 import { parsePrice } from '../../utils/price.utils';
 
-import { fetchCart } from '../../features/cart/api/cart.api';
 import { MobileBottomNav } from '../../components/layout/MobileBottomNav';
+import { ThemeToggleButton } from '../../components/common/ThemeToggleButton';
+import { StoreLogo } from '../../components/common/StoreLogo';
 
 export const MobileOrdersPage: React.FC = () => {
   const navigate = useNavigate();
@@ -22,7 +23,6 @@ export const MobileOrdersPage: React.FC = () => {
   const [selectedOrder, setSelectedOrder] = useState<OrderDetail | null>(null);
   const [trackingTimeline, setTrackingTimeline] = useState<TrackingTimelineEvent[]>([]);
   const [loading, setLoading] = useState(true);
-  const [, setCartCount] = useState<number>(0);
 
   // Chat sheet state
   const [isChatSheetOpen, setIsChatSheetOpen] = useState(false);
@@ -50,16 +50,13 @@ export const MobileOrdersPage: React.FC = () => {
   const loadOrders = useCallback(async () => {
     setLoading(true);
     try {
-      const [orderList, cartRes] = await Promise.all([
-        fetchMyOrdersApi(),
-        fetchCart().catch(() => null),
-      ]);
-      const confirmedOrders = orderList.filter((o) => o.status === 'CONFIRMED' || o.status === 'PROCESSING' || o.status === 'SHIPPED' || o.status === 'DELIVERED');
+      const orderList = await fetchMyOrdersApi();
+      // Show only trackable orders (exclude PENDING, CANCELLED, and REJECTED)
+      const trackableStatuses = new Set(['CONFIRMED', 'PROCESSING', 'SHIPPED', 'DELIVERED']);
+      const confirmedOrders = orderList.filter((o) =>
+        trackableStatuses.has(String(o.status || '').toUpperCase())
+      );
       setOrders(confirmedOrders);
-
-      if (cartRes && cartRes.items) {
-        setCartCount(cartRes.items.reduce((acc: number, item: any) => acc + item.quantity, 0));
-      }
 
       if (confirmedOrders.length > 0) {
         let targetOrder = confirmedOrders[0];
@@ -145,20 +142,12 @@ export const MobileOrdersPage: React.FC = () => {
 
   return (
     <div className="bg-surface text-on-surface font-body-md min-h-screen flex flex-col selection:bg-primary-container selection:text-on-primary-container">
-      <header className="fixed top-0 inset-x-0 z-50 bg-surface-container-lowest/80 backdrop-blur-xl shadow-[0_4px_20px_-2px_rgba(0,0,0,0.5)] pt-safe">
+      <header className="fixed top-0 inset-x-0 z-50 bg-surface-container-lowest/85 backdrop-blur-xl border-b border-outline-variant/30 dark:shadow-[0_4px_20px_-2px_rgba(0,0,0,0.5)] light:shadow-sm pt-safe transition-colors">
         <div className="h-16 px-container-padding-mobile flex items-center justify-between">
           <div className="flex items-center gap-space-xs">
-            <img alt="Brand logo" className="h-28 w-auto object-contain" src="https://res.cloudinary.com/twnsqgoa/image/upload/v1790070307/Untitled_design.png" />
-            
+            <StoreLogo className="h-28 w-auto object-contain" />
           </div>
-          {/* <div className="flex items-center gap-space-xs">
-            <button aria-label="Search catalog" className="min-w-[48px] min-h-[48px] w-12 h-12 flex items-center justify-center text-on-surface-variant hover:text-secondary active:scale-95 transition-all rounded-full" onClick={() => navigate('/shop')}>
-              <span className="material-symbols-outlined text-[24px]">search</span>
-            </button>
-            <div className="flex items-center justify-center pl-space-2xs cursor-pointer" onClick={() => navigate('/profile')}>
-              <img alt="Profile" className="w-8 h-8 rounded-full object-cover ring-2 ring-outline-variant/30 bg-surface-container" src={user?.avatarUrl || `https://api.dicebear.com/7.x/avataaars/svg?seed=${user?.name || user?.fullName || 'Guest'}`} />
-            </div>
-          </div> */}
+          <ThemeToggleButton variant="icon" size="sm" />
         </div>
       </header>
 
@@ -193,7 +182,7 @@ export const MobileOrdersPage: React.FC = () => {
                     className="w-full bg-surface-container-high text-on-surface font-mono font-bold text-sm px-space-md py-space-xs rounded-xl border border-white/10 focus:outline-none focus:border-secondary cursor-pointer h-12"
                   >
                     {orders.map((ord) => (
-                      <option key={ord.id} value={String(ord.id)} className="bg-[#171b26] text-white">
+                      <option key={ord.id} value={String(ord.id)}>
                         {ord.orderNumber || `#ORD-${ord.id}`} — ${parsePrice(ord.totalAmount).toFixed(2)} ({ord.status})
                       </option>
                     ))}
@@ -202,7 +191,7 @@ export const MobileOrdersPage: React.FC = () => {
               )}
 
               {/* Top Status Banner Card */}
-              <div className="relative overflow-hidden rounded-xl bg-surface-container p-space-md shadow-[0_4px_20px_-2px_rgba(0,0,0,0.5)]">
+              <div className="relative overflow-hidden rounded-xl bg-surface-container p-space-md dark:shadow-[0_4px_20px_-2px_rgba(0,0,0,0.5)] light:shadow-sm">
                 <div className="absolute -right-8 -top-8 w-32 h-32 rounded-full bg-secondary/10 blur-2xl pointer-events-none"></div>
                 <div className="flex items-start justify-between gap-space-xs relative z-10">
                   <div>
@@ -247,7 +236,7 @@ export const MobileOrdersPage: React.FC = () => {
 
               {/* Live GPS Dispatch Map View - Only show if shipped */}
               {selectedOrder.status === 'SHIPPED' && (
-              <div className="relative overflow-hidden rounded-xl bg-surface-container-low shadow-[0_4px_20px_-2px_rgba(0,0,0,0.5)]">
+              <div className="relative overflow-hidden rounded-xl bg-surface-container-low dark:shadow-[0_4px_20px_-2px_rgba(0,0,0,0.5)] light:shadow-sm">
                 <div className="absolute inset-0 bg-gradient-to-t from-surface-container-lowest via-transparent to-surface-container-lowest/40 pointer-events-none"></div>
                 <div className="absolute top-space-sm left-space-sm right-space-sm flex items-center justify-between pointer-events-none">
                   <div className="flex items-center gap-2 px-space-sm py-1.5 rounded-full bg-surface-container-lowest/90 backdrop-blur-md shadow-lg pointer-events-auto">
@@ -281,7 +270,7 @@ export const MobileOrdersPage: React.FC = () => {
               )}
 
               {/* Vertical Step-by-Step Delivery Timeline */}
-              <div className="rounded-xl bg-surface-container p-space-md shadow-[0_4px_20px_-2px_rgba(0,0,0,0.5)]">
+              <div className="rounded-xl bg-surface-container p-space-md dark:shadow-[0_4px_20px_-2px_rgba(0,0,0,0.5)] light:shadow-sm">
                 <div className="flex items-center justify-between mb-space-md">
                   <h2 className="font-headline-sm text-headline-sm text-on-surface">Delivery Progress</h2>
                   <span className="font-label-sm text-label-sm text-on-surface-variant">5 Milestones</span>
@@ -439,7 +428,7 @@ export const MobileOrdersPage: React.FC = () => {
               </div>
 
               {/* Package Item Mini Card */}
-              <div className="rounded-xl bg-surface-container p-space-md shadow-[0_4px_20px_-2px_rgba(0,0,0,0.5)] space-y-space-xs">
+              <div className="rounded-xl bg-surface-container p-space-md dark:shadow-[0_4px_20px_-2px_rgba(0,0,0,0.5)] light:shadow-sm space-y-space-xs">
                 <div className="flex items-center justify-between mb-space-xs border-b border-white/5 pb-2">
                   <span className="font-label-sm text-label-sm uppercase tracking-wider text-on-surface-variant">Order Content</span>
                   <span className="font-label-sm text-label-sm text-tertiary flex items-center gap-1">
@@ -481,7 +470,7 @@ export const MobileOrdersPage: React.FC = () => {
               </button>
 
               {/* Telegram Support Hotline Card */}
-              <div className="rounded-xl bg-gradient-to-r from-surface-container to-surface-container-high p-space-md shadow-[0_4px_20px_-2px_rgba(0,0,0,0.5)] flex items-center justify-between mb-space-md border border-white/5">
+              <div className="rounded-xl bg-gradient-to-r from-surface-container to-surface-container-high p-space-md dark:shadow-[0_4px_20px_-2px_rgba(0,0,0,0.5)] light:shadow-sm flex items-center justify-between mb-space-md border border-white/5">
                 <div className="flex items-center gap-space-sm">
                   <div className="w-11 h-11 rounded-full bg-secondary-container/20 flex items-center justify-center text-secondary shadow-[0_0_16px_rgba(3,181,211,0.3)]">
                     <span className="material-symbols-outlined text-[24px]">support_agent</span>

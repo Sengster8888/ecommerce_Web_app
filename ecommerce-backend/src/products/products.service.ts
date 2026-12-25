@@ -104,7 +104,9 @@ export class ProductsService {
     const { page, limit, categoryId, search } = filters;
     const skip = (page - 1) * limit;
 
-    const where: any = {};
+    const where: any = {
+      status: { not: 'inactive' },
+    };
     if (categoryId) {
       where.categoryId = BigInt(categoryId);
     }

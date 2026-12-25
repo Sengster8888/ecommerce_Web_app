@@ -1,6 +1,8 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { ForgotPasswordForm } from '../features/auth/components/ForgotPasswordForm';
+import { ThemeToggleButton } from '../components/common/ThemeToggleButton';
+import { StoreLogo } from '../components/common/StoreLogo';
 
 export const ForgotPasswordPage: React.FC = () => {
   
@@ -18,30 +20,29 @@ export const ForgotPasswordPage: React.FC = () => {
         <div className="h-16 max-w-7xl mx-auto px-4 md:px-6 lg:px-8 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <Link to="/" className="flex items-center gap-2 group">
-              <img 
-                src="https://res.cloudinary.com/twnsqgoa/image/upload/v1790070307/Untitled_design.png" 
-                alt="Logo" 
-                className="h-32 w-auto object-contain group-hover:scale-105 transition-transform" 
-              />
+              <StoreLogo className="h-32 w-auto object-contain group-hover:scale-105 transition-transform" />
             </Link>
             <span className="hidden sm:inline-block ml-2 px-3 py-1 rounded-full bg-surface-container-high text-on-surface-variant font-label-sm text-label-sm uppercase tracking-wider">
             </span>
           </div>
 
-          <nav className="hidden lg:flex items-center gap-3">
-            <Link
-              to="/login"
-              className="font-label-lg text-label-lg text-on-surface-variant hover:text-on-surface px-4 py-2 rounded-lg transition-colors"
-            >
-              Sign In
-            </Link>
-            <Link
-              to="/register"
-              className="px-4 py-2 rounded-lg bg-surface-container-high text-primary font-semibold text-label-lg transition-colors"
-            >
-              Create Account
-            </Link>
-          </nav>
+          <div className="flex items-center gap-3">
+            <ThemeToggleButton variant="icon" size="sm" />
+            <nav className="hidden lg:flex items-center gap-3">
+              <Link
+                to="/login"
+                className="font-label-lg text-label-lg text-on-surface-variant hover:text-on-surface px-4 py-2 rounded-lg transition-colors"
+              >
+                Sign In
+              </Link>
+              <Link
+                to="/register"
+                className="px-4 py-2 rounded-lg bg-surface-container-high text-primary font-semibold text-label-lg transition-colors"
+              >
+                Create Account
+              </Link>
+            </nav>
+          </div>
 
 
         </div>

@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useProductDetail, useProducts } from '../features/products/hooks/useProducts';
-import { fetchCart, addToCartApi } from '../features/cart/api/cart.api';
+import { useCart } from '../features/cart/hooks/useCart';
 import { parsePrice, formatKHR } from '../utils/price.utils';
 import { resolveColor } from '../utils/color.utils';
 
@@ -23,6 +23,7 @@ export const ProductDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { isAuthenticated } = useAuth();
+  const { addToCart } = useCart();
   const { product, loading, error } = useProductDetail(id || null);
   const { products: relatedProducts } = useProducts({ limit: 4 });
 
@@ -33,9 +34,7 @@ export const ProductDetailPage: React.FC = () => {
   const [selectedColor, setSelectedColor] = useState<string>('');
   const [selectedSize, setSelectedSize] = useState<string>('');
 
-  // Cart & Toast state
-  const [cartItemsCount, setCartItemsCount] = useState<number>(0);
-  const [cartTotal, setCartTotal] = useState<number>(0.0);
+  // Toast state
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [toastType, setToastType] = useState<'success' | 'error'>('success');
   const [isToastVisible, setIsToastVisible] = useState<boolean>(false);
@@ -98,29 +97,6 @@ export const ProductDetailPage: React.FC = () => {
     }
   };
 
-  // Load existing cart on mount
-  const loadCart = useCallback(async () => {
-    try {
-      const cart = await fetchCart();
-      if (cart && cart.items) {
-        let count = 0;
-        let total = 0;
-        cart.items.forEach((item: any) => {
-          count += item.quantity;
-          total += parsePrice(item.product?.price || 0) * item.quantity;
-        });
-        setCartItemsCount(count);
-        setCartTotal(total);
-      }
-    } catch (err) {
-      console.warn('Failed to load cart on mount:', err);
-    }
-  }, []);
-
-  useEffect(() => {
-    loadCart();
-  }, [loadCart]);
-
   useEffect(() => {
     if (product) {
       const primary =
@@ -133,12 +109,12 @@ export const ProductDetailPage: React.FC = () => {
 
   if (loading) {
     return (
-      <div className="bg-[#0f131d] font-sans text-on-surface antialiased min-h-screen flex flex-col">
-        <StorefrontHeader cartCount={cartItemsCount} cartTotal={cartTotal} />
+      <div className="bg-surface font-sans text-on-surface antialiased min-h-screen flex flex-col">
+        <StorefrontHeader />
         <main className="w-full pt-28 pb-16 max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 flex-1">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-            <div className="lg:col-span-7 h-96 rounded-2xl bg-[#171b26] animate-pulse border border-[#2a3246]"></div>
-            <div className="lg:col-span-5 h-96 rounded-2xl bg-[#171b26] animate-pulse border border-[#2a3246]"></div>
+            <div className="lg:col-span-7 h-96 rounded-2xl bg-surface-container-low animate-pulse border border-outline-variant/50"></div>
+            <div className="lg:col-span-5 h-96 rounded-2xl bg-surface-container-low animate-pulse border border-outline-variant/50"></div>
           </div>
         </main>
         <StorefrontFooter />
@@ -148,15 +124,15 @@ export const ProductDetailPage: React.FC = () => {
 
   if (error || !product) {
     return (
-      <div className="bg-[#0f131d] font-sans text-on-surface antialiased min-h-screen flex flex-col">
-        <StorefrontHeader cartCount={cartItemsCount} cartTotal={cartTotal} />
+      <div className="bg-surface font-sans text-on-surface antialiased min-h-screen flex flex-col">
+        <StorefrontHeader />
         <main className="w-full pt-28 pb-16 max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 flex-1 flex flex-col items-center justify-center text-center">
-          <div className="p-8 rounded-2xl bg-[#171b26] border border-[#2a3246] max-w-md w-full shadow-2xl">
-            <span className="material-symbols-outlined text-[64px] text-cyan-400 mb-4">
+          <div className="p-8 rounded-2xl bg-surface-container-low border border-outline-variant/50 max-w-md w-full shadow-2xl">
+            <span className="material-symbols-outlined text-[64px] text-secondary mb-4">
               inventory_2
             </span>
-            <h2 className="font-outfit text-2xl font-bold text-white mb-2">Product Not Found</h2>
-            <p className="text-slate-400 text-sm mb-6">
+            <h2 className="font-outfit text-2xl font-bold text-on-surface mb-2">Product Not Found</h2>
+            <p className="text-on-surface-variant text-sm mb-6">
               {error || 'The requested hardware product does not exist or has been removed.'}
             </p>
             <Link
@@ -203,6 +179,10 @@ export const ProductDetailPage: React.FC = () => {
       : [selectedImage];
 
   const handleAddToCart = async () => {
+    if (!isAuthenticated) {
+      navigate('/login');
+      return;
+    }
     if (product.colors && product.colors.length > 0 && !selectedColor) {
       showToast('Please select a color before adding to cart.', 'error');
       return;
@@ -212,17 +192,21 @@ export const ProductDetailPage: React.FC = () => {
       return;
     }
 
-    setCartItemsCount((prev) => prev + quantity);
-    setCartTotal((prev) => prev + priceNum * quantity);
-    await addToCartApi({
-      productId: product.id,
-      quantity,
-      color: selectedColor || undefined,
-      size: selectedSize || undefined,
-    });
-    await loadCart();
-    const variantDetails = [selectedColor, selectedSize].filter(Boolean).join(' / ');
-    showToast(`${product.name}${variantDetails ? ` (${variantDetails})` : ''} added to cart!`);
+    try {
+      await addToCart(
+        {
+          productId: product.id,
+          quantity,
+          color: selectedColor || undefined,
+          size: selectedSize || undefined,
+        },
+        product,
+      );
+      const variantDetails = [selectedColor, selectedSize].filter(Boolean).join(' / ');
+      showToast(`${product.name}${variantDetails ? ` (${variantDetails})` : ''} added to cart!`);
+    } catch (err: any) {
+      showToast(err?.response?.data?.message || 'Could not add item to cart.', 'error');
+    }
   };
 
   const handleBuyNowKHQR = async () => {
@@ -243,30 +227,30 @@ export const ProductDetailPage: React.FC = () => {
         />
       </div>
       <div className="hidden md:block">
-        <div className="bg-[#0f131d] font-sans text-on-surface antialiased min-h-screen flex flex-col">
+        <div className="bg-surface font-sans text-on-surface antialiased min-h-screen flex flex-col">
       {/* Top Header Navigation */}
-      <StorefrontHeader cartCount={cartItemsCount} cartTotal={cartTotal} />
+      <StorefrontHeader />
 
-      <main className="w-full pt-20 bg-[#0f131d] flex-1">
+      <main className="w-full pt-20 bg-surface flex-1">
         <div className="relative w-full max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 pb-16">
           {/* Subtle Ambient Glow Orbs */}
           <div className="absolute top-20 left-1/4 w-96 h-96 bg-indigo-600/10 blur-[130px] pointer-events-none rounded-full"></div>
           <div className="absolute top-80 right-10 w-96 h-96 bg-cyan-500/10 blur-[140px] pointer-events-none rounded-full"></div>
 
           {/* 1. Breadcrumbs Trail */}
-          <nav className="py-4 flex items-center flex-wrap gap-2 text-slate-400 text-xs sm:text-sm font-medium">
-            <Link to="/" className="hover:text-indigo-400 transition-colors flex items-center gap-1">
+          <nav className="py-4 flex items-center flex-wrap gap-2 text-on-surface-variant text-xs sm:text-sm font-medium">
+            <Link to="/" className="hover:text-primary transition-colors flex items-center gap-1">
               <span className="material-symbols-outlined text-base">home</span>
               <span>Home</span>
             </Link>
-            <span className="text-slate-600">/</span>
-            <Link to="/products" className="hover:text-indigo-400 transition-colors">
+            <span className="text-outline-variant">/</span>
+            <Link to="/products" className="hover:text-primary transition-colors">
               Categories
             </Link>
-            <span className="text-slate-600">/</span>
-            <span className="text-slate-400">{product.category?.name || 'Hardware'}</span>
-            <span className="text-slate-600">/</span>
-            <span className="text-cyan-400 font-semibold tracking-wide drop-shadow-[0_0_10px_rgba(6,182,212,0.4)] truncate max-w-[280px] sm:max-w-md">
+            <span className="text-outline-variant">/</span>
+            <span className="text-on-surface-variant">{product.category?.name || 'Hardware'}</span>
+            <span className="text-outline-variant">/</span>
+            <span className="text-secondary font-semibold tracking-wide truncate max-w-[280px] sm:max-w-md">
               {product.name}
             </span>
           </nav>
@@ -275,7 +259,7 @@ export const ProductDetailPage: React.FC = () => {
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start mt-2">
             {/* Left Column: Image Gallery (7 cols) */}
             <div className="lg:col-span-7 flex flex-col gap-4">
-              <div className="relative w-full aspect-square sm:aspect-[4/3] rounded-2xl overflow-hidden bg-[#171b26]/80 backdrop-blur-xl border border-[#2a3246] shadow-[0_0_40px_rgba(99,102,241,0.15)] group flex items-center justify-center p-4">
+              <div className="relative w-full aspect-square sm:aspect-[4/3] rounded-2xl overflow-hidden bg-surface-container-low/80 backdrop-blur-xl border border-outline-variant/50 shadow-[0_0_40px_rgba(99,102,241,0.15)] group flex items-center justify-center p-4">
                 <div className="absolute inset-0 bg-gradient-to-tr from-indigo-950/40 via-transparent to-cyan-500/5 pointer-events-none z-10"></div>
                 <div className="absolute -top-12 -left-12 w-64 h-64 bg-indigo-600/20 blur-3xl rounded-full pointer-events-none"></div>
                 <img
@@ -286,7 +270,7 @@ export const ProductDetailPage: React.FC = () => {
 
                 {/* Status Badges */}
                 <div className="absolute top-4 left-4 flex flex-col gap-2 z-20">
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#1c1f2a]/90 backdrop-blur-md text-emerald-400 border border-emerald-500/30 text-xs font-semibold shadow-md">
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-surface-container/90 backdrop-blur-md text-tertiary border border-tertiary/30 text-xs font-semibold shadow-md">
                     <span className="material-symbols-outlined text-sm" style={{ fontVariationSettings: '"FILL" 1' }}>
                       verified
                     </span>
@@ -303,10 +287,10 @@ export const ProductDetailPage: React.FC = () => {
                       key={idx}
                       type="button"
                       onClick={() => setSelectedImage(imgUrl)}
-                      className={`relative aspect-square rounded-xl overflow-hidden bg-[#171b26] p-1 transition-all cursor-pointer ${
+                      className={`relative aspect-square rounded-xl overflow-hidden bg-surface-container-low p-1 transition-all cursor-pointer ${
                         selectedImage === imgUrl
                           ? 'border-2 border-cyan-400 shadow-[0_0_12px_rgba(6,182,212,0.4)]'
-                          : 'border border-[#2a3246] opacity-60 hover:opacity-100 hover:border-indigo-500'
+                          : 'border border-outline-variant/50 opacity-60 hover:opacity-100 hover:border-indigo-500'
                       }`}
                     >
                       <img src={imgUrl} alt={`Thumbnail ${idx + 1}`} className="w-full h-full object-cover rounded-lg" />
@@ -317,49 +301,49 @@ export const ProductDetailPage: React.FC = () => {
             </div>
 
             {/* Right Column: Checkout & Detail Panel (5 cols) */}
-            <div className="lg:col-span-5 flex flex-col gap-5 bg-[#171b26]/70 backdrop-blur-xl border border-[#2a3246] p-6 rounded-2xl shadow-2xl">
+            <div className="lg:col-span-5 flex flex-col gap-5 bg-surface-container-low/70 backdrop-blur-xl border border-outline-variant/50 p-6 rounded-2xl shadow-2xl">
               <div className="flex items-center justify-between gap-2">
-                <span className="px-3 py-1 rounded-full text-xs font-semibold text-indigo-300 bg-indigo-500/10 border border-[#6366f1] shadow-[0_0_12px_rgba(99,102,241,0.25)] uppercase tracking-wider">
+                <span className="px-3 py-1 rounded-full text-xs font-semibold text-primary bg-primary/10 border border-primary/50 uppercase tracking-wider">
                   {product.category?.name || 'Hardware'}
                 </span>
-                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 text-xs font-semibold">
-                  <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-tertiary/15 text-tertiary border border-tertiary/30 text-xs font-semibold">
+                  <span className="h-2 w-2 rounded-full bg-tertiary animate-pulse"></span>
                   ● {isInStock ? 'In Stock' : 'Out of Stock'}
                 </span>
               </div>
 
-              <h1 className="font-outfit text-2xl sm:text-3xl font-bold text-white tracking-tight leading-snug">
+              <h1 className="font-outfit text-2xl sm:text-3xl font-bold text-on-surface tracking-tight leading-snug">
                 {product.name}
               </h1>
 
               {/* Rating Summary */}
-              <div className="flex items-center flex-wrap gap-2 text-xs sm:text-sm text-slate-400 pb-2 border-b border-[#2a3246]/60">
-                <div className="flex items-center text-amber-400">
+              <div className="flex items-center flex-wrap gap-2 text-xs sm:text-sm text-on-surface-variant pb-2 border-b border-outline-variant/50/60">
+                <div className="flex items-center text-amber-500 dark:text-amber-400">
                   {Array.from({ length: 5 }).map((_, i) => (
                     <span key={i} className="material-symbols-outlined text-base" style={{ fontVariationSettings: '"FILL" 1' }}>
                       star
                     </span>
                   ))}
                 </div>
-                <span className="font-bold text-white ml-1">{rating}</span>
-                <span className="text-slate-500">/ 5.0</span>
-                <span className="text-slate-600">•</span>
+                <span className="font-bold text-on-surface ml-1">{rating}</span>
+                <span className="text-outline">/ 5.0</span>
+                <span className="text-outline-variant">•</span>
                 <button
                   type="button"
                   onClick={() => setActiveTab('reviews')}
-                  className="text-cyan-400 hover:text-cyan-300 underline underline-offset-2 transition-colors cursor-pointer"
+                  className="text-secondary hover:opacity-80 underline underline-offset-2 transition-opacity cursor-pointer"
                 >
                   ({reviewCount} Reviews)
                 </button>
               </div>
 
               {/* Price Display */}
-              <div className="p-4 rounded-xl bg-[#0a0e18]/60 border border-[#2a3246]/70 flex flex-col gap-2">
+              <div className="p-4 rounded-xl bg-surface-container-lowest/60 border border-outline-variant/50/70 flex flex-col gap-2">
                 <div className="flex items-baseline flex-wrap gap-x-3 gap-y-1">
-                  <span className="text-cyan-400 font-extrabold text-3xl sm:text-4xl tracking-tight drop-shadow-[0_0_18px_rgba(6,182,212,0.35)] font-outfit">
+                  <span className="text-secondary font-extrabold text-3xl sm:text-4xl tracking-tight font-outfit">
                     ${priceNum.toFixed(2)}
                   </span>
-                  <span className="text-slate-400 font-medium text-sm sm:text-base">
+                  <span className="text-on-surface-variant font-medium text-sm sm:text-base">
                     ~៛ {khrPrice} KHR
                   </span>
                 </div>
@@ -369,8 +353,8 @@ export const ProductDetailPage: React.FC = () => {
               {product.colors && product.colors.length > 0 && (
                 <div className="flex flex-col gap-2 pt-1">
                   <div className="flex items-center justify-between text-xs sm:text-sm">
-                    <span className="font-semibold text-slate-200">Color:</span>
-                    <span className="text-cyan-400 font-medium">
+                    <span className="font-semibold text-on-surface">Color:</span>
+                    <span className="text-secondary font-medium">
                       {selectedColor ? resolveColor(selectedColor).displayName : 'Choose a color'}
                     </span>
                   </div>
@@ -385,12 +369,12 @@ export const ProductDetailPage: React.FC = () => {
                           onClick={() => setSelectedColor(color)}
                           className={`relative flex items-center gap-2.5 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all cursor-pointer border ${
                             isSelected
-                              ? 'bg-indigo-600/30 border-cyan-400 text-white shadow-[0_0_14px_rgba(6,182,212,0.4)] ring-1 ring-cyan-400'
-                              : 'bg-[#151924]/80 border-slate-700/70 text-slate-300 hover:border-slate-500 hover:text-white'
+                              ? 'bg-primary/15 border-secondary text-on-surface shadow-[0_0_14px_rgba(6,182,212,0.25)] ring-1 ring-secondary'
+                              : 'bg-surface-container/80 border-outline-variant/60 text-on-surface-variant hover:border-outline hover:text-on-surface'
                           }`}
                         >
                           <span
-                            className="w-4 h-4 rounded-full border border-white/30 shadow-sm shrink-0"
+                            className="w-4 h-4 rounded-full border border-outline-variant/60 shadow-sm shrink-0"
                             style={{ backgroundColor: resolved.hexCode }}
                           />
                           <span>{resolved.displayName}</span>
@@ -405,8 +389,8 @@ export const ProductDetailPage: React.FC = () => {
               {product.sizes && product.sizes.length > 0 && (
                 <div className="flex flex-col gap-2 pt-1">
                   <div className="flex items-center justify-between text-xs sm:text-sm">
-                    <span className="font-semibold text-slate-200">Size:</span>
-                    <span className="text-cyan-400 font-medium">{selectedSize || 'Choose a size'}</span>
+                    <span className="font-semibold text-on-surface">Size:</span>
+                    <span className="text-secondary font-medium">{selectedSize || 'Choose a size'}</span>
                   </div>
                   <div className="flex flex-wrap gap-2.5">
                     {product.sizes.map((size: string) => {
@@ -424,15 +408,15 @@ export const ProductDetailPage: React.FC = () => {
                           onClick={() => setSelectedSize(size)}
                           className={`min-w-[46px] px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer border text-center flex flex-col items-center gap-0.5 ${
                             isSelected
-                              ? 'bg-indigo-600/30 border-cyan-400 text-white shadow-[0_0_12px_rgba(6,182,212,0.35)] ring-1 ring-cyan-400'
+                              ? 'bg-primary/15 border-secondary text-on-surface shadow-[0_0_12px_rgba(6,182,212,0.25)] ring-1 ring-secondary'
                               : isOutOfStock
-                              ? 'bg-[#151924]/40 border-slate-800 text-slate-600 line-through'
-                              : 'bg-[#151924]/80 border-slate-700/70 text-slate-300 hover:border-slate-500 hover:text-white'
+                              ? 'bg-surface-container/40 border-outline-variant/40 text-outline line-through'
+                              : 'bg-surface-container/80 border-outline-variant/60 text-on-surface-variant hover:border-outline hover:text-on-surface'
                           }`}
                         >
                           <span>{size}</span>
                           {sizeStock !== null && (
-                            <span className={`text-[10px] font-normal ${isOutOfStock ? 'text-rose-500' : 'text-slate-400'}`}>
+                            <span className={`text-[10px] font-normal ${isOutOfStock ? 'text-error' : 'text-on-surface-variant'}`}>
                               {isOutOfStock ? 'Out' : `${sizeStock} left`}
                             </span>
                           )}
@@ -445,35 +429,35 @@ export const ProductDetailPage: React.FC = () => {
 
               {/* Dynamic Stock Indicator Badge */}
               <div className="flex items-center gap-2 pt-1">
-                <span className={`w-2.5 h-2.5 rounded-full ${isInStock ? 'bg-emerald-400 animate-pulse' : 'bg-rose-500'}`} />
-                <span className="text-xs font-medium text-slate-300">
+                <span className={`w-2.5 h-2.5 rounded-full ${isInStock ? 'bg-tertiary animate-pulse' : 'bg-error'}`} />
+                <span className="text-xs font-medium text-on-surface-variant">
                   {selectedColor && selectedSize ? (
                     isInStock ? (
-                      <span className="text-emerald-400 font-semibold">
+                      <span className="text-tertiary font-semibold">
                         In Stock ({currentAvailableStock} units available for {selectedColor} / {selectedSize})
                       </span>
                     ) : (
-                      <span className="text-rose-400 font-semibold">
+                      <span className="text-error font-semibold">
                         Out of Stock for {selectedColor} / {selectedSize}
                       </span>
                     )
                   ) : selectedColor && (!product.sizes || product.sizes.length === 0) ? (
                     isInStock ? (
-                      <span className="text-emerald-400 font-semibold">
+                      <span className="text-tertiary font-semibold">
                         In Stock ({currentAvailableStock} units available for {selectedColor})
                       </span>
                     ) : (
-                      <span className="text-rose-400 font-semibold">
+                      <span className="text-error font-semibold">
                         Out of Stock for {selectedColor}
                       </span>
                     )
                   ) : selectedSize && (!product.colors || product.colors.length === 0) ? (
                     isInStock ? (
-                      <span className="text-emerald-400 font-semibold">
+                      <span className="text-tertiary font-semibold">
                         In Stock ({currentAvailableStock} units available for Size {selectedSize})
                       </span>
                     ) : (
-                      <span className="text-rose-400 font-semibold">
+                      <span className="text-error font-semibold">
                         Out of Stock for Size {selectedSize}
                       </span>
                     )
@@ -490,21 +474,21 @@ export const ProductDetailPage: React.FC = () => {
               {/* Quantity Stepper & Actions */}
               <div className="flex flex-col gap-3 pt-2">
                 <div className="flex items-center gap-3">
-                  <div className="flex items-center bg-[#0a0e18]/80 border border-[#2a3246] rounded-xl p-1 shadow-inner">
+                  <div className="flex items-center bg-surface-container-lowest/80 border border-outline-variant/50 rounded-xl p-1 shadow-inner">
                     <button
                       type="button"
                       onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                      className="h-10 w-10 rounded-lg flex items-center justify-center text-slate-300 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
+                      className="h-10 w-10 rounded-lg flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors cursor-pointer"
                     >
                       <span className="material-symbols-outlined text-lg">remove</span>
                     </button>
-                    <span className="w-10 text-center font-outfit font-bold text-white text-base">
+                    <span className="w-10 text-center font-outfit font-bold text-on-surface text-base">
                       {quantity}
                     </span>
                     <button
                       type="button"
                       onClick={() => setQuantity((q) => q + 1)}
-                      className="h-10 w-10 rounded-lg flex items-center justify-center text-slate-300 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
+                      className="h-10 w-10 rounded-lg flex items-center justify-center text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high transition-colors cursor-pointer"
                     >
                       <span className="material-symbols-outlined text-lg">add</span>
                     </button>
@@ -514,10 +498,10 @@ export const ProductDetailPage: React.FC = () => {
                     type="button"
                     disabled={!isInStock}
                     onClick={handleAddToCart}
-                    className={`flex-1 h-12 rounded-xl text-white font-semibold text-sm sm:text-base flex items-center justify-center gap-2 shadow-lg backdrop-blur-md transition-all cursor-pointer ${
+                    className={`flex-1 h-12 rounded-xl font-semibold text-sm sm:text-base flex items-center justify-center gap-2 shadow-lg backdrop-blur-md transition-all cursor-pointer ${
                       isInStock
-                        ? 'bg-indigo-600/80 hover:bg-indigo-600 border border-indigo-400/30 active:scale-[0.98]'
-                        : 'bg-slate-800 text-slate-500 cursor-not-allowed border border-slate-700'
+                        ? 'bg-indigo-600/90 hover:bg-indigo-600 text-white border border-indigo-400/30 active:scale-[0.98]'
+                        : 'bg-surface-container-high text-outline cursor-not-allowed border border-outline-variant/50'
                     }`}
                   >
                     <span className="material-symbols-outlined text-xl">shopping_bag</span>
@@ -532,7 +516,7 @@ export const ProductDetailPage: React.FC = () => {
                   className={`w-full h-12 rounded-xl text-slate-950 font-outfit font-bold text-base flex items-center justify-center gap-2 shadow-lg transition-all cursor-pointer ${
                     isInStock
                       ? 'bg-emerald-500 hover:bg-emerald-400 active:scale-[0.98]'
-                      : 'bg-slate-800 text-slate-500 cursor-not-allowed'
+                      : 'bg-surface-container-high text-outline cursor-not-allowed'
                   }`}
                 >
                   <span className="material-symbols-outlined text-xl">bolt</span>
@@ -544,14 +528,14 @@ export const ProductDetailPage: React.FC = () => {
 
           {/* 3. Tabbed Information Section */}
           <div className="mt-16 flex flex-col" id="tabbed-section">
-            <div className="flex items-center gap-2 border-b border-[#2a3246] pb-px overflow-x-auto">
+            <div className="flex items-center gap-2 border-b border-outline-variant/50 pb-px overflow-x-auto">
               <button
                 type="button"
                 onClick={() => setActiveTab('desc')}
                 className={`px-6 py-3 rounded-t-xl font-outfit text-sm transition-all whitespace-nowrap cursor-pointer ${
                   activeTab === 'desc'
-                    ? 'font-semibold text-cyan-300 bg-[#171b26] border-t border-x border-[#2a3246] border-b-2 border-b-cyan-400 shadow-sm'
-                    : 'font-medium text-slate-400 hover:text-white hover:bg-slate-800/40'
+                    ? 'font-semibold text-secondary bg-surface-container-low border-t border-x border-outline-variant/50 border-b-2 border-b-secondary shadow-sm'
+                    : 'font-medium text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high/50'
                 }`}
               >
                 Description
@@ -561,8 +545,8 @@ export const ProductDetailPage: React.FC = () => {
                 onClick={() => setActiveTab('specs')}
                 className={`px-6 py-3 rounded-t-xl font-outfit text-sm transition-all whitespace-nowrap cursor-pointer ${
                   activeTab === 'specs'
-                    ? 'font-semibold text-cyan-300 bg-[#171b26] border-t border-x border-[#2a3246] border-b-2 border-b-cyan-400 shadow-sm'
-                    : 'font-medium text-slate-400 hover:text-white hover:bg-slate-800/40'
+                    ? 'font-semibold text-secondary bg-surface-container-low border-t border-x border-outline-variant/50 border-b-2 border-b-secondary shadow-sm'
+                    : 'font-medium text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high/50'
                 }`}
               >
                 Specifications
@@ -572,23 +556,23 @@ export const ProductDetailPage: React.FC = () => {
                 onClick={() => setActiveTab('reviews')}
                 className={`px-6 py-3 rounded-t-xl font-outfit text-sm transition-all whitespace-nowrap cursor-pointer ${
                   activeTab === 'reviews'
-                    ? 'font-semibold text-cyan-300 bg-[#171b26] border-t border-x border-[#2a3246] border-b-2 border-b-cyan-400 shadow-sm'
-                    : 'font-medium text-slate-400 hover:text-white hover:bg-slate-800/40'
+                    ? 'font-semibold text-secondary bg-surface-container-low border-t border-x border-outline-variant/50 border-b-2 border-b-secondary shadow-sm'
+                    : 'font-medium text-on-surface-variant hover:text-on-surface hover:bg-surface-container-high/50'
                 }`}
               >
                 Reviews ({reviewCount})
               </button>
             </div>
 
-            <div className="p-6 sm:p-8 rounded-b-2xl rounded-tr-2xl bg-[#171b26]/70 backdrop-blur-xl border-x border-b border-[#2a3246] shadow-xl min-h-[360px]">
+            <div className="p-6 sm:p-8 rounded-b-2xl rounded-tr-2xl bg-surface-container-low/70 backdrop-blur-xl border-x border-b border-outline-variant/50 shadow-xl min-h-[360px]">
               {/* Tab 1: Description */}
               {activeTab === 'desc' && (
                 <div className="flex flex-col gap-6">
                   <div>
-                    <h2 className="font-outfit text-xl sm:text-2xl font-bold text-white">
+                    <h2 className="font-outfit text-xl sm:text-2xl font-bold text-on-surface">
                       Product Overview
                     </h2>
-                    <p className="text-slate-300 text-sm sm:text-base leading-relaxed mt-2">
+                    <p className="text-on-surface-variant text-sm sm:text-base leading-relaxed mt-2">
                       {product.description}
                     </p>
                   </div>
@@ -599,26 +583,26 @@ export const ProductDetailPage: React.FC = () => {
               {activeTab === 'specs' && (
                 <div className="flex flex-col gap-4">
                   <div className="flex items-center justify-between">
-                    <h2 className="font-outfit text-xl font-bold text-white">Technical Specifications</h2>
+                    <h2 className="font-outfit text-xl font-bold text-on-surface">Technical Specifications</h2>
                   </div>
-                  <div className="overflow-hidden rounded-xl border border-[#2a3246] bg-[#0a0e18]/50">
+                  <div className="overflow-hidden rounded-xl border border-outline-variant/50 bg-surface-container-lowest/50">
                     <table className="w-full text-left text-xs sm:text-sm">
-                      <tbody className="divide-y divide-[#2a3246]/70">
-                        <tr className="hover:bg-slate-800/30 transition-colors">
-                          <th className="py-3 px-4 font-semibold text-slate-400 w-1/3 sm:w-1/4 bg-[#171b26]/50">Product Name</th>
-                          <td className="py-3 px-4 font-medium text-white">{product.name}</td>
+                      <tbody className="divide-y divide-outline-variant/40/70">
+                        <tr className="hover:bg-surface-container/50 transition-colors">
+                          <th className="py-3 px-4 font-semibold text-on-surface-variant w-1/3 sm:w-1/4 bg-surface-container-low/50">Product Name</th>
+                          <td className="py-3 px-4 font-medium text-on-surface">{product.name}</td>
                         </tr>
-                        <tr className="hover:bg-slate-800/30 transition-colors">
-                          <th className="py-3 px-4 font-semibold text-slate-400 bg-[#171b26]/50">Category</th>
-                          <td className="py-3 px-4 font-medium text-white">{product.category?.name || 'Hardware'}</td>
+                        <tr className="hover:bg-surface-container/50 transition-colors">
+                          <th className="py-3 px-4 font-semibold text-on-surface-variant bg-surface-container-low/50">Category</th>
+                          <td className="py-3 px-4 font-medium text-on-surface">{product.category?.name || 'Hardware'}</td>
                         </tr>
-                        <tr className="hover:bg-slate-800/30 transition-colors">
-                          <th className="py-3 px-4 font-semibold text-slate-400 bg-[#171b26]/50">Price</th>
-                          <td className="py-3 px-4 font-medium text-cyan-400 font-semibold">${priceNum.toFixed(2)} USD (~{khrPrice} KHR)</td>
+                        <tr className="hover:bg-surface-container/50 transition-colors">
+                          <th className="py-3 px-4 font-semibold text-on-surface-variant bg-surface-container-low/50">Price</th>
+                          <td className="py-3 px-4 font-medium text-secondary font-semibold">${priceNum.toFixed(2)} USD (~{khrPrice} KHR)</td>
                         </tr>
-                        <tr className="hover:bg-slate-800/30 transition-colors">
-                          <th className="py-3 px-4 font-semibold text-slate-400 bg-[#171b26]/50">Stock</th>
-                          <td className="py-3 px-4 font-medium text-emerald-400 font-semibold">{product.stock} units available</td>
+                        <tr className="hover:bg-surface-container/50 transition-colors">
+                          <th className="py-3 px-4 font-semibold text-on-surface-variant bg-surface-container-low/50">Stock</th>
+                          <td className="py-3 px-4 font-medium text-tertiary font-semibold">{product.stock} units available</td>
                         </tr>
                       </tbody>
                     </table>
@@ -629,10 +613,10 @@ export const ProductDetailPage: React.FC = () => {
               {/* Tab 3: Reviews */}
               {activeTab === 'reviews' && (
                 <div className="flex flex-col gap-8">
-                  <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-center p-6 rounded-xl bg-[#0a0e18]/60 border border-[#2a3246]">
-                    <div className="md:col-span-4 flex flex-col items-center justify-center text-center border-b md:border-b-0 md:border-r border-[#2a3246] pb-4 md:pb-0 md:pr-6">
-                      <span className="font-outfit text-5xl font-extrabold text-white">{ratingSummary.averageRating}</span>
-                      <div className="flex text-amber-400 my-1.5">
+                  <div className="grid grid-cols-1 md:grid-cols-12 gap-6 items-center p-6 rounded-xl bg-surface-container-lowest/60 border border-outline-variant/50">
+                    <div className="md:col-span-4 flex flex-col items-center justify-center text-center border-b md:border-b-0 md:border-r border-outline-variant/50 pb-4 md:pb-0 md:pr-6">
+                      <span className="font-outfit text-5xl font-extrabold text-on-surface">{ratingSummary.averageRating}</span>
+                      <div className="flex text-amber-500 dark:text-amber-400 my-1.5">
                         {Array.from({ length: 5 }).map((_, i) => (
                           <span
                             key={i}
@@ -645,27 +629,27 @@ export const ProductDetailPage: React.FC = () => {
                           </span>
                         ))}
                       </div>
-                      <p className="text-xs text-slate-400">Based on {ratingSummary.totalRatingsCount} verified customer reviews</p>
+                      <p className="text-xs text-on-surface-variant">Based on {ratingSummary.totalRatingsCount} verified customer reviews</p>
                     </div>
 
                     {/* Rating Submission Form */}
                     <div className="md:col-span-8 flex flex-col gap-3">
-                      <h4 className="text-sm font-semibold text-white">Rate this product (Verified Purchase)</h4>
-                      <form onSubmit={handleRatingSubmit} className="flex flex-col sm:flex-row items-start sm:items-center gap-4 bg-[#171b26] p-4 rounded-xl border border-[#2a3246]">
-                        <div className="flex items-center gap-1 text-amber-400">
+                      <h4 className="text-sm font-semibold text-on-surface">Rate this product (Verified Purchase)</h4>
+                      <form onSubmit={handleRatingSubmit} className="flex flex-col sm:flex-row items-start sm:items-center gap-4 bg-surface-container-low p-4 rounded-xl border border-outline-variant/50">
+                        <div className="flex items-center gap-1 text-amber-500 dark:text-amber-400">
                           {[1, 2, 3, 4, 5].map((star) => (
                             <span
                               key={star}
                               onClick={() => setSelectedRating(star)}
                               className={`material-symbols-outlined text-2xl cursor-pointer hover:scale-110 transition-transform ${
-                                star <= selectedRating ? 'text-amber-400' : 'text-slate-600'
+                                star <= selectedRating ? 'text-amber-500 dark:text-amber-400' : 'text-outline-variant'
                               }`}
                               style={{ fontVariationSettings: star <= selectedRating ? '"FILL" 1' : '"FILL" 0' }}
                             >
                               star
                             </span>
                           ))}
-                          <span className="text-xs font-bold text-white ml-2">{selectedRating}.0 Stars</span>
+                          <span className="text-xs font-bold text-on-surface ml-2">{selectedRating}.0 Stars</span>
                         </div>
                         <button
                           type="submit"
@@ -675,7 +659,7 @@ export const ProductDetailPage: React.FC = () => {
                           {submittingRating ? 'Submitting...' : 'Submit Rating'}
                         </button>
                       </form>
-                      <p className="text-[11px] text-slate-400">
+                      <p className="text-[11px] text-on-surface-variant">
                         * Only customers with delivered orders for this item can submit a verified rating.
                       </p>
                     </div>
@@ -688,17 +672,24 @@ export const ProductDetailPage: React.FC = () => {
           {/* 4. Related Products Showcase */}
           {relatedProducts && relatedProducts.length > 0 && (
             <div className="mt-16 flex flex-col gap-6">
-              <h2 className="font-outfit text-2xl font-bold text-white">Related Hardware Products</h2>
+              <h2 className="font-outfit text-2xl font-bold text-on-surface">Related Hardware Products</h2>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 {relatedProducts.slice(0, 4).map((p) => (
                   <ProductCard
                     key={p.id}
                     product={p}
                     onQuickView={(p) => setQuickViewProduct(p)}
-                    onAddToCart={(p) => {
-                      setCartItemsCount((prev) => prev + 1);
-                      setCartTotal((prev) => prev + parsePrice(p.price));
-                      showToast(`${p.name} added to cart!`);
+                    onAddToCart={async (p) => {
+                      if (!isAuthenticated) {
+                        navigate('/login');
+                        return;
+                      }
+                      try {
+                        await addToCart({ productId: p.id, quantity: 1 }, p);
+                        showToast(`${p.name} added to cart!`);
+                      } catch (err: any) {
+                        showToast(err?.response?.data?.message || 'Could not add item to cart.', 'error');
+                      }
                     }}
                   />
                 ))}
@@ -714,14 +705,31 @@ export const ProductDetailPage: React.FC = () => {
         product={quickViewProduct}
         isOpen={Boolean(quickViewProduct)}
         onClose={() => setQuickViewProduct(null)}
-        onAddToCart={(p, qty) => {
-          setCartItemsCount((prev) => prev + qty);
-          setCartTotal((prev) => prev + parsePrice(p.price) * qty);
-          showToast(`${p.name} added to cart!`);
-          setQuickViewProduct(null);
+        onAddToCart={async (p, qty) => {
+          if (!isAuthenticated) {
+            navigate('/login');
+            return;
+          }
+          try {
+            await addToCart({ productId: p.id, quantity: qty }, p);
+            showToast(`${p.name} added to cart!`);
+            setQuickViewProduct(null);
+          } catch (err: any) {
+            showToast(err?.response?.data?.message || 'Could not add item to cart.', 'error');
+          }
         }}
-        onBuyNowKHQR={() => {
-          navigate('/checkout');
+        onBuyNowKHQR={async (p, qty) => {
+          if (!isAuthenticated) {
+            navigate('/login');
+            return;
+          }
+          try {
+            await addToCart({ productId: p.id, quantity: qty }, p);
+            setQuickViewProduct(null);
+            navigate('/checkout');
+          } catch (err: any) {
+            showToast(err?.response?.data?.message || 'Could not add item to cart.', 'error');
+          }
         }}
       />
 

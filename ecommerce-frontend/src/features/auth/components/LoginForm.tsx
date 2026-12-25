@@ -1,11 +1,13 @@
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
+import { useAlert } from '../../../context/AlertContext';
 import { API_BASE_URL } from '../../../api/endpoints';
 
 export const LoginForm: React.FC = () => {
   const navigate = useNavigate();
   const { login, isLoading, error, clearError } = useAuth();
+  const { showSuccessAlert } = useAlert();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -18,7 +20,19 @@ export const LoginForm: React.FC = () => {
 
     try {
       const loggedInUser = await login({ email, password });
-      if (loggedInUser?.role?.toUpperCase() === 'ADMIN') {
+      const isAdmin = loggedInUser?.role?.toUpperCase() === 'ADMIN';
+      const displayName = loggedInUser?.fullName || loggedInUser?.name || loggedInUser?.email || 'back';
+
+      showSuccessAlert({
+        title: 'Login Successful!',
+        message: isAdmin
+          ? `Welcome back, ${displayName}. You are now signed in to the Admin Dashboard.`
+          : `Welcome back, ${displayName}. Happy shopping!`,
+        buttonLabel: isAdmin ? 'Go to Dashboard' : 'Start Shopping',
+        autoCloseMs: 2200,
+      });
+
+      if (isAdmin) {
         navigate('/admin');
       } else {
         navigate('/');
@@ -89,6 +103,7 @@ export const LoginForm: React.FC = () => {
               id="login-email"
               name="email"
               type="email"
+              autoComplete="email"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -115,6 +130,7 @@ export const LoginForm: React.FC = () => {
               id="login-password"
               name="password"
               type={showPassword ? 'text' : 'password'}
+              autoComplete="current-password"
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}

@@ -3,6 +3,7 @@ import {
   ConflictException, 
   NotFoundException, 
   BadRequestException,
+  ForbiddenException,
   Optional,
   Inject,
 } from '@nestjs/common';
@@ -12,6 +13,7 @@ import { SimulateCallbackDto } from '../dto/simulate-callback.dto.js';
 import { TelegramService } from '../../telegram/telegram.service.js';
 import QRCode from 'qrcode';
 import { InvoicesService } from '../../orders/invoices.service.js';
+import { MailService } from '../../mail/mail.service.js';
 
 @Injectable()
 export class PaymentsService {
@@ -20,10 +22,14 @@ export class PaymentsService {
     private readonly khqrService: KhqrService,
     private readonly invoicesService: InvoicesService,
     @Optional() @Inject(TelegramService) private readonly telegramService?: TelegramService,
+    @Optional() private readonly mailService?: MailService,
   ) {}
 
   // 1. Initiate/Retrieve a payment attempt for a PENDING order (KHQR)
-  async initiatePayment(orderId: bigint) {
+  async initiatePayment(
+    orderId: bigint,
+    requester?: { id: string; role: string },
+  ) {
     const order = await this.prisma.order.findUnique({
       where: { id: orderId },
       include: { payments: true },
@@ -31,6 +37,10 @@ export class PaymentsService {
 
     if (!order) {
       throw new NotFoundException('Order not found.');
+    }
+
+    if (requester && requester.role !== 'admin' && order.userId !== requester.id) {
+      throw new ForbiddenException('You do not have permission to initiate payment for this order.');
     }
 
     if (order.paymentMethod !== 'khqr' && order.paymentMethod !== 'bakong') {
@@ -111,12 +121,29 @@ export class PaymentsService {
   private lastBakongCheckMap = new Map<string, number>();
 
   // 2. Query Payment Status & Auto-verify with Bakong API MD5 (Throttled every 20s to preserve quota)
-  async getPaymentStatus(paymentId: bigint) {
+  async getPaymentStatus(
+    paymentId: bigint,
+    requester?: { id: string; role: string },
+  ) {
     const payment = await this.prisma.payment.findUnique({
       where: { id: paymentId },
+      include: {
+        order: {
+          select: { userId: true },
+        },
+      },
     });
     if (!payment) {
       throw new NotFoundException('Payment record not found.');
+    }
+
+    if (
+      requester &&
+      requester.role !== 'admin' &&
+      payment.order &&
+      payment.order.userId !== requester.id
+    ) {
+      throw new ForbiddenException('You do not have permission to view this payment.');
     }
 
     if (payment.status === 'PENDING' && payment.md5) {
@@ -239,22 +266,43 @@ export class PaymentsService {
       try {
         this.invoicesService.createInvoiceForOrder(payment.orderId);
       } catch (err) {}
+
+      try {
+        if (this.mailService) {
+          const orderWithUser = await this.prisma.order.findUnique({
+            where: { id: payment.orderId },
+            include: { user: true },
+          });
+          if (orderWithUser?.user?.email) {
+            void this.mailService.sendPaymentReceiptEmail({
+              to: orderWithUser.user.email,
+              customerName: orderWithUser.user.name,
+              orderNumber: orderWithUser.orderNumber,
+              amount: Number(result.payment.amount),
+              paymentMethod: result.payment.method,
+              providerReference: result.payment.providerReference,
+              paidAt: result.payment.paidAt || new Date(),
+            });
+          }
+        }
+      } catch (err) {}
     }
 
     return result;
   }
 
   // 4. Admin Manual Capture (for COD Cash Collection)
-  async captureCodPayment(paymentId: bigint) {
+  async captureCodPayment(paymentId: bigint, adminId?: string) {
     const payment = await this.prisma.payment.findUnique({
       where: { id: paymentId },
+      include: { order: true },
     });
 
     if (!payment) {
       throw new NotFoundException('Payment record not found.');
     }
 
-    if (payment.method !== 'cod') {
+    if (payment.method.toLowerCase() !== 'cod') {
       throw new BadRequestException('Only COD payments can be manually captured.');
     }
 
@@ -262,12 +310,93 @@ export class PaymentsService {
       throw new ConflictException('Payment has already been marked as PAID.');
     }
 
-    return this.prisma.payment.update({
+    const updatedPayment = await this.prisma.$transaction(async (tx) => {
+      const captured = await tx.payment.update({
+        where: { id: paymentId },
+        data: {
+          status: 'PAID',
+          paidAt: new Date(),
+        },
+      });
+
+      await tx.invoice.updateMany({
+        where: { orderId: payment.orderId },
+        data: { status: 'PAID' },
+      });
+
+      await tx.orderTracking.create({
+        data: {
+          orderId: payment.orderId,
+          status: payment.order.status,
+          note: 'COD payment captured and marked as PAID by admin.',
+          changedByUserId: adminId ?? null,
+        },
+      });
+
+      return captured;
+    });
+
+    try {
+      if (this.mailService) {
+        const orderWithUser = await this.prisma.order.findUnique({
+          where: { id: payment.orderId },
+          include: { user: true },
+        });
+        if (orderWithUser?.user?.email) {
+          void this.mailService.sendPaymentReceiptEmail({
+            to: orderWithUser.user.email,
+            customerName: orderWithUser.user.name,
+            orderNumber: orderWithUser.orderNumber,
+            amount: Number(updatedPayment.amount),
+            paymentMethod: updatedPayment.method,
+            providerReference: updatedPayment.providerReference,
+            paidAt: updatedPayment.paidAt || new Date(),
+          });
+        }
+      }
+    } catch (err) {}
+
+    return updatedPayment;
+  }
+
+  // 5. Admin Refund (Marks PAID payment as REFUNDED & updates invoice/tracking)
+  async refundPayment(paymentId: bigint, adminId?: string, reason?: string) {
+    const payment = await this.prisma.payment.findUnique({
       where: { id: paymentId },
-      data: {
-        status: 'PAID',
-        paidAt: new Date(),
-      },
+      include: { order: true },
+    });
+
+    if (!payment) {
+      throw new NotFoundException('Payment record not found.');
+    }
+
+    if (payment.status !== 'PAID') {
+      throw new BadRequestException('Only PAID payments can be refunded.');
+    }
+
+    return this.prisma.$transaction(async (tx) => {
+      const refunded = await tx.payment.update({
+        where: { id: paymentId },
+        data: { status: 'REFUNDED' },
+      });
+
+      await tx.invoice.updateMany({
+        where: { orderId: payment.orderId },
+        data: { status: 'REFUNDED' },
+      });
+
+      await tx.orderTracking.create({
+        data: {
+          orderId: payment.orderId,
+          status: payment.order.status,
+          note: reason
+            ? `Payment refunded by admin. Reason: ${reason}`
+            : 'Payment refunded by admin.',
+          changedByUserId: adminId ?? null,
+        },
+      });
+
+      return refunded;
     });
   }
 }

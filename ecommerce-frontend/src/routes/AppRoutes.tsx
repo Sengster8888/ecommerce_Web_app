@@ -63,6 +63,7 @@ import AdminOrdersPage from '../pages/admin/AdminOrdersPage';
 import AdminCustomersPage from '../pages/admin/AdminCustomersPage';
 import AdminDiscountsPage from '../pages/admin/AdminDiscountsPage';
 import AdminPaymentsPage from '../pages/admin/AdminPaymentsPage';
+import AdminInventoryPage from '../pages/admin/AdminInventoryPage';
 import { AdminLayout } from '../components/admin/AdminLayout';
 import WishlistPage from '../pages/WishlistPage';
 import { ProtectedRoute } from './ProtectedRoute';
@@ -153,6 +154,7 @@ export const AppRoutes: React.FC = () => {
       >
         <Route index element={<AdminDashboardPage />} />
         <Route path="products" element={<AdminProductsPage />} />
+        <Route path="inventory" element={<AdminInventoryPage />} />
         <Route path="categories" element={<AdminCategoriesPage />} />
         <Route path="orders" element={<AdminOrdersPage />} />
         <Route path="customers" element={<AdminCustomersPage />} />

@@ -1,10 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
+import { useAlert } from '../../../context/AlertContext';
 
 export const RegisterForm: React.FC = () => {
   const navigate = useNavigate();
   const { register, verifyOtp, isLoading, error, clearError } = useAuth();
+  const { showSuccessAlert } = useAlert();
 
   const [step, setStep] = useState<1 | 2>(1);
 
@@ -138,6 +140,13 @@ export const RegisterForm: React.FC = () => {
 
     try {
       await verifyOtp({ email, otpCode });
+      const displayName = firstName.trim() || email;
+      showSuccessAlert({
+        title: 'Registration Successful!',
+        message: `Welcome, ${displayName}! Your account has been verified and created successfully.`,
+        buttonLabel: 'Continue',
+        autoCloseMs: 2400,
+      });
       navigate('/');
     } catch (err) {
       // Error handled by AuthContext

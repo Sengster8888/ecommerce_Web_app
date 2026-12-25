@@ -2,6 +2,7 @@ import React from 'react';
 import { useNavigate } from 'react-router-dom';
 import { parsePrice } from '../../utils/price.utils';
 import { MobileAppBar } from '../../components/layout/MobileAppBar';
+import { StoreLogo } from '../../components/common/StoreLogo';
 
 export interface MobileCartPageProps {
   cartItems: any[];
@@ -15,7 +16,13 @@ export interface MobileCartPageProps {
   setPromoCode: (code: string) => void;
   appliedPromo: any;
   promoError: string | null;
+  cartError?: string | null;
+  clearCartError?: () => void;
   handleUpdateQuantity: (itemId: string | number, newQuantity: number) => void;
+  handleUpdateVariant?: (
+    itemId: string | number,
+    updates: { quantity: number; color?: string | null; size?: string | null },
+  ) => void;
   handleRemoveItem: (productId: string | number) => void;
   handleClearCart: () => void;
   handleApplyPromo: () => void;
@@ -34,28 +41,24 @@ export const MobileCartPage: React.FC<MobileCartPageProps> = ({
   setPromoCode,
   appliedPromo = null,
   promoError = null,
+  cartError = null,
+  clearCartError,
   handleUpdateQuantity,
+  handleUpdateVariant,
   handleRemoveItem,
   handleClearCart,
   handleApplyPromo,
   handleRemovePromo,
 }) => {
   const navigate = useNavigate();
-  
-  // Hardcode shipping for demo UI mapping if no real shipping logic exists yet
-  const shippingFee = cartItems.length > 0 ? 45 : 0;
-  const grandTotal = grandTotalUsd + shippingFee;
+  const grandTotal = grandTotalUsd;
 
   return (
     <div className="bg-surface min-h-screen text-on-surface font-sans pb-[150px]">
       <MobileAppBar
         leftAction={
           <div className="flex items-center gap-space-xs">
-            <img 
-              alt="Brand logo" 
-              className="h-24 w-auto object-contain" 
-              src="https://res.cloudinary.com/twnsqgoa/image/upload/v1790070307/Untitled_design.png" 
-            />
+            <StoreLogo className="h-24 w-auto object-contain" />
           </div>
         }
         // title={totalCount > 0 ? `(${totalCount})` : ''}
@@ -68,6 +71,16 @@ export const MobileCartPage: React.FC<MobileCartPageProps> = ({
       />
 
       <main className="px-5 mt-2 pt-16">
+        {cartError && (
+          <div className="mb-4 p-3 rounded-2xl bg-error/15 border border-error/30 text-error text-xs flex items-center justify-between gap-2">
+            <span>{cartError}</span>
+            {clearCartError && (
+              <button onClick={clearCartError} className="font-bold underline shrink-0">
+                Dismiss
+              </button>
+            )}
+          </div>
+        )}
         {cartItems.length > 0 && (
           <div className="flex justify-between items-center mb-4 px-1">
             <span className="text-sm font-medium text-on-surface-variant">{totalCount} Items</span>
@@ -110,21 +123,67 @@ export const MobileCartPage: React.FC<MobileCartPageProps> = ({
                   <div className="flex flex-col justify-between h-full py-1 flex-1">
                     <div>
                       <h3 className="font-bold text-on-surface text-sm pr-6 line-clamp-1">{product?.name}</h3>
-                      {(item.selectedColor || item.selectedSize) && (
-                        <div className="flex flex-wrap items-center gap-1.5 mt-1">
-                          {item.selectedColor && (
+                      {((product?.colors?.length ?? 0) > 0 ||
+                        (product?.sizes?.length ?? 0) > 0 ||
+                        item.selectedColor ||
+                        item.selectedSize) && (
+                        <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
+                          {(product?.colors?.length ?? 0) > 0 && handleUpdateVariant ? (
+                            <select
+                              aria-label="Select color"
+                              disabled={isUpdating}
+                              value={item.selectedColor || ''}
+                              onChange={(e) =>
+                                handleUpdateVariant(item.id, {
+                                  quantity: item.quantity,
+                                  color: e.target.value || null,
+                                  size: item.selectedSize ?? null,
+                                })
+                              }
+                              className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-surface-container-high text-on-surface border border-white/10"
+                            >
+                              {!item.selectedColor && <option value="">Color</option>}
+                              {product.colors.map((c: string) => (
+                                <option key={c} value={c}>
+                                  {c}
+                                </option>
+                              ))}
+                            </select>
+                          ) : item.selectedColor ? (
                             <span className="inline-flex items-center gap-1 text-[11px] font-medium px-2 py-0.5 rounded-full bg-surface-container-high text-on-surface">
                               {item.selectedColor.startsWith('#') && (
                                 <span className="w-2 h-2 rounded-full border border-black/10" style={{ backgroundColor: item.selectedColor }} />
                               )}
                               <span>{item.selectedColor}</span>
                             </span>
-                          )}
-                          {item.selectedSize && (
+                          ) : null}
+
+                          {(product?.sizes?.length ?? 0) > 0 && handleUpdateVariant ? (
+                            <select
+                              aria-label="Select size"
+                              disabled={isUpdating}
+                              value={item.selectedSize || ''}
+                              onChange={(e) =>
+                                handleUpdateVariant(item.id, {
+                                  quantity: item.quantity,
+                                  color: item.selectedColor ?? null,
+                                  size: e.target.value || null,
+                                })
+                              }
+                              className="text-[11px] font-medium px-2 py-0.5 rounded-full bg-surface-container-high text-on-surface border border-white/10"
+                            >
+                              {!item.selectedSize && <option value="">Size</option>}
+                              {product.sizes.map((s: string) => (
+                                <option key={s} value={s}>
+                                  {s}
+                                </option>
+                              ))}
+                            </select>
+                          ) : item.selectedSize ? (
                             <span className="inline-flex items-center text-[11px] font-medium px-2 py-0.5 rounded-full bg-surface-container-high text-on-surface">
                               Size: {item.selectedSize}
                             </span>
-                          )}
+                          ) : null}
                         </div>
                       )}
                       <p className="text-on-surface-variant text-xs mt-0.5">
@@ -207,7 +266,7 @@ export const MobileCartPage: React.FC<MobileCartPageProps> = ({
               </div>
               <div className="flex justify-between items-center text-sm font-medium">
                 <span className="text-on-surface">Delivery</span>
-                <span className="text-on-surface">$ {"0.00"}</span>
+                <span className="text-on-surface-variant text-xs">Calculated at checkout</span>
               </div>
               <div className="flex justify-between items-center text-sm font-medium">
                 <span className="text-on-surface">Tax</span>

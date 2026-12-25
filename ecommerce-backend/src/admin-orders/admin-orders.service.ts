@@ -2,14 +2,19 @@ import {
   Injectable,
   NotFoundException,
   BadRequestException,
+  Optional,
 } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { AdminOrderQueryDto } from './dto/admin-order-query.dto.js';
 import { UpdateOrderStatusDto } from './dto/update-order-status.dto.js';
+import { MailService } from '../mail/mail.service.js';
 
 @Injectable()
 export class AdminOrdersService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional() private readonly mailService?: MailService,
+  ) {}
 
   // 1. Fetch Paginated Orders with Multi-criteria Filtering
   async findAll(query: AdminOrderQueryDto) {
@@ -118,9 +123,9 @@ export class AdminOrdersService {
     this.validateStateTransition(currentStatus, targetStatus);
 
     // 3. Mutate DB inside transactional boundary
-    return this.prisma.$transaction(async (tx) => {
+    const updatedOrder = await this.prisma.$transaction(async (tx) => {
       // A. Perform update on the Order table
-      const updatedOrder = await tx.order.update({
+      const updated = await tx.order.update({
         where: { id },
         data: {
           status: targetStatus,
@@ -138,7 +143,7 @@ export class AdminOrdersService {
         },
       });
 
-      // C. Safe-Restore inventory stock if order is Cancelled or Rejected
+      // C. Safe-Restore inventory stock (product + variant) if order is Cancelled or Rejected
       if (targetStatus === 'CANCELLED' || targetStatus === 'REJECTED') {
         const orderItems = await tx.orderItem.findMany({
           where: { orderId: id },
@@ -151,13 +156,52 @@ export class AdminOrdersService {
               stock: {
                 increment: item.quantity, // Return reserved items back to catalog stock
               },
+              status: 'active',
             },
           });
+
+          if (item.colorSnapshot || item.sizeSnapshot) {
+            await tx.productVariant.updateMany({
+              where: {
+                productId: item.productId,
+                color: item.colorSnapshot ?? null,
+                size: item.sizeSnapshot ?? null,
+              },
+              data: {
+                stock: {
+                  increment: item.quantity,
+                },
+              },
+            });
+          }
         }
       }
 
-      return updatedOrder;
+      return updated;
     });
+
+    // 4. Send async status update email to customer (non-blocking)
+    try {
+      if (this.mailService) {
+        const orderWithUser = await this.prisma.order.findUnique({
+          where: { id },
+          include: { user: { select: { name: true, email: true } } },
+        });
+        if (orderWithUser?.user?.email) {
+          void this.mailService.sendOrderStatusUpdateEmail({
+            to: orderWithUser.user.email,
+            customerName: orderWithUser.user.name,
+            orderNumber: orderWithUser.orderNumber,
+            status: targetStatus,
+            note: dto.note || dto.rejectionReason,
+          });
+        }
+      }
+    } catch {
+      // Never block admin order status updates on SMTP errors
+    }
+
+    return updatedOrder;
   }
 
   // 4. Fetch Core Dashboard KPI Metrics for Admin Users

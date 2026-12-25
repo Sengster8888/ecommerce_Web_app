@@ -49,6 +49,30 @@ export const validateDiscountApi = async (
   }
 };
 
+export interface ShippingEstimate {
+  shippingFee: number;
+  isFreeShipping: boolean;
+  freeShippingThreshold: number;
+  zone: 'PHNOM_PENH' | 'PROVINCE';
+  remainingForFreeShipping: number;
+}
+
+export const estimateShippingApi = async (params: {
+  addressId?: string | number;
+  province?: string;
+  subtotal: number;
+}): Promise<ShippingEstimate | null> => {
+  try {
+    const response = await apiClient.get(ENDPOINTS.ORDERS.SHIPPING_ESTIMATE, {
+      params,
+    });
+    return response.data;
+  } catch (error) {
+    console.warn('Failed to fetch shipping estimate:', error);
+    return null;
+  }
+};
+
 export const submitCheckoutApi = async (payload: CheckoutPayload): Promise<OrderResult> => {
   const response = await apiClient.post(ENDPOINTS.ORDERS.CHECKOUT, payload);
   return response.data;

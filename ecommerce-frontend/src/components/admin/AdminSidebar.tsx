@@ -3,6 +3,7 @@ import { NavLink, useNavigate, useLocation } from 'react-router-dom';
 import { 
   LayoutDashboard, 
   Package, 
+  Boxes,
   FolderTree, 
   ShoppingBag, 
   Users, 
@@ -15,6 +16,7 @@ import {
 import { useAuth } from '../../features/auth/hooks/useAuth';
 import { useAdminSidebar } from './AdminSidebarContext';
 import { LogoutConfirmModal } from './LogoutConfirmModal';
+import { StoreLogo } from '../common/StoreLogo';
 
 interface NavItemConfig {
   to: string;
@@ -71,6 +73,11 @@ export const AdminSidebar: React.FC = () => {
           icon: <Package size={20} />,
         },
         {
+          to: '/admin/inventory',
+          label: 'Inventory',
+          icon: <Boxes size={20} />,
+        },
+        {
           to: '/admin/categories',
           label: 'Categories',
           icon: <FolderTree size={20} />,
@@ -122,7 +129,7 @@ export const AdminSidebar: React.FC = () => {
           className="brand-wrapper" 
           onClick={() => setIsMobileOpen(false)}
         >
-          <img src="https://res.cloudinary.com/twnsqgoa/image/upload/v1790070307/Untitled_design.png" alt=""  />
+          <StoreLogo className="h-14 w-auto object-contain" />
           
         </NavLink>
 

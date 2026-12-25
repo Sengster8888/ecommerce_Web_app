@@ -2,9 +2,35 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="https://res.cloudinary.com/twnsqgoa/image/upload/e_trim/c_pad,w_32,h_32,f_png/v1790070307/Untitled_design.png" />
+    <link rel="icon" type="image/png" sizes="16x16" href="https://res.cloudinary.com/twnsqgoa/image/upload/e_trim/c_pad,w_16,h_16,f_png/v1790070307/Untitled_design.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="https://res.cloudinary.com/twnsqgoa/image/upload/e_trim/c_pad,w_192,h_192,f_png/v1790070307/Untitled_design.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="https://res.cloudinary.com/twnsqgoa/image/upload/e_trim/c_pad,w_180,h_180,b_white,f_png/v1790070307/Untitled_design.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#0f131d" />
     <title>ecommerce-frontend</title>
+    <script>
+      (function () {
+        try {
+          var saved = localStorage.getItem('app_theme') || 'dark';
+          var resolved =
+            saved === 'system'
+              ? window.matchMedia('(prefers-color-scheme: light)').matches
+                ? 'light'
+                : 'dark'
+              : saved === 'light'
+                ? 'light'
+                : 'dark';
+          var root = document.documentElement;
+          root.dataset.theme = resolved;
+          root.style.colorScheme = resolved;
+          root.classList.toggle('dark', resolved === 'dark');
+          root.classList.toggle('light', resolved === 'light');
+          var meta = document.querySelector('meta[name="theme-color"]');
+          if (meta) meta.setAttribute('content', resolved === 'light' ? '#f5f7fb' : '#0f131d');
+        } catch (e) {}
+      })();
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Outfit:wght@600;700&display=swap" rel="stylesheet">

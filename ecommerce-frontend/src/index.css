@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+@custom-variant light (&:where([data-theme="light"], [data-theme="light"] *));
+
 @theme {
   --font-sans: 'Inter', system-ui, sans-serif;
   --font-headline: 'Outfit', system-ui, sans-serif;
@@ -23,6 +26,8 @@
   --color-primary-container: #8083ff;
   --color-on-primary: #1000a9;
   --color-on-primary-container: #0d0096;
+  --color-primary-fixed: #a5a7ff;
+  --color-inverse-primary: #6366f1;
 
   --color-secondary: #4cd7f6;
   --color-secondary-container: #03b5d3;
@@ -31,9 +36,12 @@
   --color-tertiary: #4edea3;
   --color-tertiary-container: #00885d;
   --color-on-tertiary: #003824;
+  --color-tertiary-fixed: #6ff7bd;
 
   --color-error: #ffb4ab;
+  --color-error-container: #93000a;
   --color-on-error: #690005;
+  --color-on-error-container: #ffdad6;
   --color-outline: #908fa0;
   --color-outline-variant: #464554;
 
@@ -55,21 +63,106 @@
   --spacing-grid-gutter-lg: 1.5rem;
 }
 
-@layer base {
+/* Light Mode Semantic Token Overrides */
+:root[data-theme="light"] {
+  --color-surface: #f5f7fb;
+  --color-background: #f5f7fb;
+  --color-surface-container-lowest: #ffffff;
+  --color-surface-container-low: #ffffff;
+  --color-surface-container: #edf1f8;
+  --color-surface-container-high: #e2e8f2;
+  --color-surface-container-highest: #d5deec;
+  --color-surface-bright: #ffffff;
+  --color-surface-dim: #e8edf5;
+  --color-surface-variant: #dde4ef;
 
+  --color-on-surface: #0f172a;
+  --color-on-surface-variant: #475569;
+
+  --color-primary: #4f46e5;
+  --color-primary-container: #6366f1;
+  --color-on-primary: #ffffff;
+  --color-on-primary-container: #ffffff;
+  --color-primary-fixed: #4338ca;
+  --color-inverse-primary: #818cf8;
+
+  --color-secondary: #0284c7;
+  --color-secondary-container: #0ea5e9;
+  --color-on-secondary: #ffffff;
+
+  --color-tertiary: #059669;
+  --color-tertiary-container: #10b981;
+  --color-on-tertiary: #ffffff;
+  --color-tertiary-fixed: #047857;
+
+  --color-error: #dc2626;
+  --color-error-container: #fee2e2;
+  --color-on-error: #ffffff;
+  --color-on-error-container: #991b1b;
+  --color-outline: #64748b;
+  --color-outline-variant: #cbd5e1;
+}
+
+@layer base {
   html,
   body {
     margin: 0;
     padding: 0;
-    background-color: #0f131d;
-    color: #dfe2f1;
+    background-color: var(--color-surface);
+    color: var(--color-on-surface);
     font-family: 'Inter', sans-serif;
     min-height: 100vh;
     overflow-x: hidden;
+    transition: background-color 0.2s ease, color 0.2s ease;
   }
 }
 
+/* Light-mode border & shadow harmonization for glass surfaces */
+:root[data-theme="light"] .border-white\/5 {
+  border-color: rgba(15, 23, 42, 0.08);
+}
 
+:root[data-theme="light"] .border-white\/10 {
+  border-color: rgba(15, 23, 42, 0.12);
+}
+
+:root[data-theme="light"] .border-white\/15,
+:root[data-theme="light"] .border-white\/20 {
+  border-color: rgba(15, 23, 42, 0.16);
+}
+
+:root[data-theme="light"] .bg-white\/5 {
+  background-color: rgba(15, 23, 42, 0.04);
+}
+
+:root[data-theme="light"] .bg-white\/10 {
+  background-color: rgba(15, 23, 42, 0.07);
+}
+
+/* Store logo theme adaptation:
+   Original PNG is dark navy + hot pink on transparent background,
+   so Light Mode uses the original colors (no filter) and Dark Mode
+   inverts luminance while preserving brand hues via hue-rotate(180deg). */
+:root[data-theme="light"] img[src*="Untitled_design.png"],
+.store-logo-light {
+  filter: none;
+}
+
+:root[data-theme="dark"] img[src*="Untitled_design.png"],
+.store-logo-dark {
+  filter: invert(1) hue-rotate(180deg) saturate(1.15) brightness(1.08);
+}
+
+/* Native select option theme fallback */
+:root[data-theme="light"] select option {
+  background-color: #ffffff;
+  color: #0f172a;
+}
+
+:root[data-theme="dark"] select option {
+  background-color: #171b26;
+  color: #dfe2f1;
+}
 
 /* Custom Utilities & Typography mappings */
 .font-display-hero {
@@ -147,7 +240,7 @@
   letter-spacing: 0.04em;
 }
 
-/* Fix Browser Autofill Fill Color in Dark Mode */
+/* Fix Browser Autofill Fill Color in Dark & Light Mode */
 input:-webkit-autofill,
 input:-webkit-autofill:hover,
 input:-webkit-autofill:focus,
@@ -158,11 +251,11 @@ textarea:-webkit-autofill:focus,
 select:-webkit-autofill,
 select:-webkit-autofill:hover,
 select:-webkit-autofill:focus {
-  -webkit-box-shadow: 0 0 0 1000px #0a0e18 inset !important;
-  -webkit-text-fill-color: #dfe2f1 !important;
-  caret-color: #dfe2f1 !important;
+  -webkit-box-shadow: 0 0 0 1000px var(--color-surface-container-lowest) inset !important;
+  -webkit-text-fill-color: var(--color-on-surface) !important;
+  caret-color: var(--color-on-surface) !important;
   transition: background-color 5000s ease-in-out 0s !important;
-  border-color: rgba(255, 255, 255, 0.15) !important;
+  border-color: var(--color-outline-variant) !important;
 }
 
 /* Custom Scrollbar */
@@ -172,14 +265,14 @@ select:-webkit-autofill:focus {
 }
 
 ::-webkit-scrollbar-track {
-  background: #0f131d;
+  background: var(--color-surface);
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #262a35;
+  background: var(--color-surface-container-high);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #313540;
+  background: var(--color-surface-container-highest);
 }

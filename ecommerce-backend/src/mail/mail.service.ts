@@ -245,4 +245,179 @@ export class MailService {
       throw new InternalServerErrorException('Failed to send OTP email! Please try again.');
     }
   }
+
+  private wrapBrandedHtml(title: string, subtitle: string, bodyHtml: string): string {
+    return `
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>${title}</title>
+</head>
+<body style="margin:0;padding:0;background-color:#f5f7fb;font-family:Arial,'Hanuman',sans-serif;">
+  <div style="width:100%;padding:32px 15px;box-sizing:border-box;">
+    <div style="max-width:600px;margin:0 auto;background-color:#ffffff;border-radius:16px;overflow:hidden;box-shadow:0 8px 30px rgba(0,0,0,0.06);">
+      <div style="padding:28px 30px;text-align:center;background:linear-gradient(135deg,#2563eb,#4f46e5);">
+        <h1 style="margin:0;color:#ffffff;font-size:21px;font-weight:700;">${title}</h1>
+        <p style="margin:8px 0 0;color:rgba(255,255,255,0.88);font-size:13px;">${subtitle}</p>
+      </div>
+      <div style="padding:32px 30px;color:#1f2937;font-size:14px;line-height:1.6;">
+        ${bodyHtml}
+      </div>
+      <div style="padding:20px 30px;text-align:center;background-color:#f8fafc;border-top:1px solid #eef0f3;">
+        <p style="margin:0;color:#9ca3af;font-size:11px;">
+          Automated notification from <strong>Cambodia E-Commerce</strong>. Please do not reply.
+        </p>
+        <p style="margin:8px 0 0;color:#c0c4cc;font-size:10px;">
+          © ${new Date().getFullYear()} Cambodia E-Commerce
+        </p>
+      </div>
+    </div>
+  </div>
+</body>
+</html>`;
+  }
+
+  async sendOrderConfirmationEmail(params: {
+    to: string;
+    customerName: string;
+    orderNumber: string;
+    paymentMethod: string;
+    subtotal: number;
+    discountAmount: number;
+    shippingFee: number;
+    totalAmount: number;
+    addressSummary?: string;
+    items: Array<{
+      productNameSnapshot: string;
+      colorSnapshot?: string | null;
+      sizeSnapshot?: string | null;
+      quantity: number;
+      unitPrice: number;
+      lineTotal: number;
+    }>;
+  }): Promise<void> {
+    try {
+      const rows = params.items
+        .map((item) => {
+          const variant = [item.colorSnapshot, item.sizeSnapshot].filter(Boolean).join(' / ');
+          const variantHtml = variant
+            ? `<div style="font-size:12px;color:#6b7280;">${variant}</div>`
+            : '';
+          return `
+            <tr>
+              <td style="padding:10px 8px;border-bottom:1px solid #eef0f3;">
+                <strong>${item.productNameSnapshot}</strong>${variantHtml}
+              </td>
+              <td style="padding:10px 8px;border-bottom:1px solid #eef0f3;text-align:center;">${item.quantity}</td>
+              <td style="padding:10px 8px;border-bottom:1px solid #eef0f3;text-align:right;">$${Number(item.lineTotal).toFixed(2)}</td>
+            </tr>`;
+        })
+        .join('');
+
+      const bodyHtml = `
+        <p style="margin-top:0;">Hi <strong>${params.customerName}</strong>,</p>
+        <p>Thank you for your order! Your order <strong>#${params.orderNumber}</strong> has been confirmed.</p>
+        ${params.addressSummary ? `<p style="background:#f8fafc;padding:12px;border-radius:10px;border:1px solid #eef0f3;"><strong>Delivery Address:</strong><br/>${params.addressSummary}</p>` : ''}
+        <table style="width:100%;border-collapse:collapse;margin:18px 0;">
+          <thead>
+            <tr style="background:#f8fafc;color:#4b5563;font-size:12px;text-transform:uppercase;">
+              <th style="padding:10px 8px;text-align:left;">Item</th>
+              <th style="padding:10px 8px;text-align:center;">Qty</th>
+              <th style="padding:10px 8px;text-align:right;">Total</th>
+            </tr>
+          </thead>
+          <tbody>${rows}</tbody>
+        </table>
+        <div style="background:#f8fafc;padding:14px;border-radius:10px;border:1px solid #eef0f3;">
+          <div style="display:flex;justify-content:space-between;margin-bottom:6px;"><span>Subtotal:</span><strong>$${params.subtotal.toFixed(2)}</strong></div>
+          ${params.discountAmount > 0 ? `<div style="display:flex;justify-content:space-between;margin-bottom:6px;color:#059669;"><span>Discount:</span><strong>-$${params.discountAmount.toFixed(2)}</strong></div>` : ''}
+          <div style="display:flex;justify-content:space-between;margin-bottom:6px;"><span>Shipping:</span><strong>${params.shippingFee === 0 ? 'FREE' : `$${params.shippingFee.toFixed(2)}`}</strong></div>
+          <div style="display:flex;justify-content:space-between;padding-top:8px;border-top:1px solid #e5e7eb;font-size:16px;"><span>Total (${params.paymentMethod.toUpperCase()}):</span><strong>$${params.totalAmount.toFixed(2)}</strong></div>
+        </div>`;
+
+      await this.mailerService.sendMail({
+        to: params.to,
+        subject: `Order Confirmed — #${params.orderNumber}`,
+        html: this.wrapBrandedHtml(
+          'Order Confirmed',
+          `Order #${params.orderNumber}`,
+          bodyHtml,
+        ),
+      });
+      this.logger.log(`[EMAIL DISPATCH] Sent order confirmation for #${params.orderNumber} to ${params.to}`);
+    } catch (error: any) {
+      this.logger.warn(`Failed to send order confirmation email to ${params.to}: ${error.message}`);
+    }
+  }
+
+  async sendPaymentReceiptEmail(params: {
+    to: string;
+    customerName: string;
+    orderNumber: string;
+    amount: number;
+    paymentMethod: string;
+    providerReference?: string | null;
+    paidAt: Date;
+  }): Promise<void> {
+    try {
+      const bodyHtml = `
+        <p style="margin-top:0;">Hi <strong>${params.customerName}</strong>,</p>
+        <p>We have received your payment for order <strong>#${params.orderNumber}</strong>.</p>
+        <div style="background:#ecfdf5;border:1px solid #a7f3d0;padding:16px;border-radius:10px;margin:18px 0;">
+          <div style="margin-bottom:6px;"><strong>Amount Paid:</strong> $${params.amount.toFixed(2)} USD</div>
+          <div style="margin-bottom:6px;"><strong>Method:</strong> ${params.paymentMethod.toUpperCase()}</div>
+          ${params.providerReference ? `<div style="margin-bottom:6px;"><strong>Reference:</strong> ${params.providerReference}</div>` : ''}
+          <div><strong>Paid At:</strong> ${params.paidAt.toUTCString()}</div>
+        </div>
+        <p>You can download your PDF invoice anytime from your Orders page.</p>`;
+
+      await this.mailerService.sendMail({
+        to: params.to,
+        subject: `Payment Receipt — #${params.orderNumber}`,
+        html: this.wrapBrandedHtml(
+          'Payment Received',
+          `Receipt for Order #${params.orderNumber}`,
+          bodyHtml,
+        ),
+      });
+      this.logger.log(`[EMAIL DISPATCH] Sent payment receipt for #${params.orderNumber} to ${params.to}`);
+    } catch (error: any) {
+      this.logger.warn(`Failed to send payment receipt email to ${params.to}: ${error.message}`);
+    }
+  }
+
+  async sendOrderStatusUpdateEmail(params: {
+    to: string;
+    customerName: string;
+    orderNumber: string;
+    status: string;
+    note?: string;
+  }): Promise<void> {
+    try {
+      const bodyHtml = `
+        <p style="margin-top:0;">Hi <strong>${params.customerName}</strong>,</p>
+        <p>The status of your order <strong>#${params.orderNumber}</strong> has been updated.</p>
+        <div style="background:#eff6ff;border:1px solid #bfdbfe;padding:16px;border-radius:10px;margin:18px 0;">
+          <div style="font-size:12px;color:#4b5563;text-transform:uppercase;letter-spacing:0.05em;">New Status</div>
+          <div style="font-size:20px;font-weight:700;color:#1d4ed8;margin-top:4px;">${params.status}</div>
+          ${params.note ? `<p style="margin:10px 0 0;color:#374151;"><strong>Note:</strong> ${params.note}</p>` : ''}
+        </div>
+        <p>Thank you for shopping with Cambodia E-Commerce.</p>`;
+
+      await this.mailerService.sendMail({
+        to: params.to,
+        subject: `Order #${params.orderNumber} is now ${params.status}`,
+        html: this.wrapBrandedHtml(
+          'Order Status Update',
+          `Order #${params.orderNumber}`,
+          bodyHtml,
+        ),
+      });
+      this.logger.log(`[EMAIL DISPATCH] Sent status update (${params.status}) for #${params.orderNumber} to ${params.to}`);
+    } catch (error: any) {
+      this.logger.warn(`Failed to send order status update email to ${params.to}: ${error.message}`);
+    }
+  }
 }

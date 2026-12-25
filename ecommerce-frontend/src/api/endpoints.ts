@@ -32,6 +32,7 @@ export const ENDPOINTS = {
   ORDERS: {
     LIST: '/orders',
     CHECKOUT: '/orders/checkout',
+    SHIPPING_ESTIMATE: '/orders/shipping-estimate',
     CREATE: '/orders',
     DETAIL: (id: string) => `/orders/${id}`,
     TRACKING: (id: string) => `/orders/${id}/tracking`,
@@ -70,6 +71,11 @@ export const ENDPOINTS = {
     PROMO_CODE_DETAIL: (id: string) => `/admin/promo-codes/${id}`,
     PAYMENTS: '/admin/payments',
     PAYMENT_DETAIL: (id: string) => `/admin/payments/${id}`,
+    PAYMENT_CAPTURE: (id: string) => `/admin/payments/${id}/capture`,
+    PAYMENT_REFUND: (id: string) => `/admin/payments/${id}/refund`,
+    INVENTORY: '/admin/inventory',
+    INVENTORY_LOW_STOCK: '/admin/inventory/low-stock',
+    INVENTORY_STOCK: (productId: string) => `/admin/inventory/${productId}/stock`,
   },
   PAYMENTS: {
     INITIATE: '/payments',

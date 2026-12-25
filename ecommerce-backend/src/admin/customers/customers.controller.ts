@@ -26,6 +26,7 @@ export class CustomersController {
         avatarUrl: true,
         role: true,
         isEmailVerified: true,
+        isSuspended: true,
         createdAt: true,
         updatedAt: true,
         _count: {
@@ -55,6 +56,7 @@ export class CustomersController {
         avatarUrl: true,
         role: true,
         isEmailVerified: true,
+        isSuspended: true,
         createdAt: true,
         updatedAt: true,
         addresses: {
@@ -95,8 +97,11 @@ export class CustomersController {
   }
 
   @Patch(':id/status')
-  @ApiOperation({ summary: 'Update customer status (e.g. suspend)' })
-  async updateStatus(@Param('id') id: string, @Body() body: { isEmailVerified?: boolean; role?: string }) {
+  @ApiOperation({ summary: 'Update customer status (suspend, verify email, or role)' })
+  async updateStatus(
+    @Param('id') id: string,
+    @Body() body: { isEmailVerified?: boolean; isSuspended?: boolean; role?: string },
+  ) {
     const existing = await this.prisma.user.findUnique({ where: { id } });
     if (!existing) {
       throw new NotFoundException('Customer not found');
@@ -106,6 +111,10 @@ export class CustomersController {
       where: { id },
       data: {
         ...(body.isEmailVerified !== undefined && { isEmailVerified: body.isEmailVerified }),
+        ...(body.isSuspended !== undefined && {
+          isSuspended: body.isSuspended,
+          ...(body.isSuspended ? { refreshTokenHash: null } : {}),
+        }),
         ...(body.role !== undefined && { role: body.role }),
       },
       select: {
@@ -113,6 +122,7 @@ export class CustomersController {
         name: true,
         email: true,
         isEmailVerified: true,
+        isSuspended: true,
         role: true,
       },
     });

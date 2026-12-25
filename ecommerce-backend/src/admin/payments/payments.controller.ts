@@ -1,9 +1,11 @@
-import { Controller, Get, Param, UseGuards, NotFoundException } from '@nestjs/common';
+import { Controller, Get, Patch, Param, Body, Req, UseGuards, NotFoundException } from '@nestjs/common';
+import type { Request } from 'express';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard.js';
 import { RolesGuard } from '../../auth/guards/roles.guard.js';
 import { Roles } from '../../auth/decorators/roles.decorator.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
+import { PaymentsService } from '../../payments/services/payments.service.js';
 
 @ApiTags('Admin - Payments')
 @ApiBearerAuth()
@@ -11,7 +13,10 @@ import { PrismaService } from '../../prisma/prisma.service.js';
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Roles('admin')
 export class PaymentsController {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly paymentsService: PaymentsService,
+  ) {}
 
   @Get()
   @ApiOperation({ summary: 'Get all payment transactions' })
@@ -97,6 +102,46 @@ export class PaymentsController {
             })),
           }
         : null,
+    };
+  }
+
+  @Patch(':id/capture')
+  @ApiOperation({ summary: 'Capture COD payment and mark as PAID' })
+  async captureCod(@Param('id') id: string, @Req() req: Request) {
+    const adminId = (req.user as any)?.id;
+    const updated = await this.paymentsService.captureCodPayment(BigInt(id), adminId);
+    return {
+      message: 'COD payment captured and marked as PAID.',
+      payment: {
+        ...updated,
+        id: updated.id.toString(),
+        orderId: updated.orderId.toString(),
+        amount: Number(updated.amount),
+      },
+    };
+  }
+
+  @Patch(':id/refund')
+  @ApiOperation({ summary: 'Mark a PAID payment as REFUNDED' })
+  async refund(
+    @Param('id') id: string,
+    @Req() req: Request,
+    @Body() body?: { reason?: string },
+  ) {
+    const adminId = (req.user as any)?.id;
+    const updated = await this.paymentsService.refundPayment(
+      BigInt(id),
+      adminId,
+      body?.reason,
+    );
+    return {
+      message: 'Payment marked as REFUNDED.',
+      payment: {
+        ...updated,
+        id: updated.id.toString(),
+        orderId: updated.orderId.toString(),
+        amount: Number(updated.amount),
+      },
     };
   }
 }

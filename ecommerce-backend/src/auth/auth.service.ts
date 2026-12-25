@@ -1,4 +1,4 @@
-import { Injectable, BadRequestException, UnauthorizedException, Logger, NotFoundException } from '@nestjs/common';
+import { Injectable, BadRequestException, UnauthorizedException, ForbiddenException, Logger, NotFoundException } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
@@ -251,6 +251,10 @@ export class AuthService {
       throw new BadRequestException('Email has not been verified yet.');
     }
 
+    if (user.isSuspended) {
+      throw new ForbiddenException('Your account has been suspended. Please contact support.');
+    }
+
     if (!user.passwordHash) {
       throw new UnauthorizedException('This account was registered using Google. Please log in with Google.');
     }
@@ -279,7 +283,7 @@ export class AuthService {
       });
 
       const user = await this.prisma.user.findUnique({ where: { id: payload.sub } });
-      if (!user || !user.refreshTokenHash) {
+      if (!user || !user.refreshTokenHash || user.isSuspended) {
         throw new UnauthorizedException('Access Denied');
       }
 
@@ -381,6 +385,10 @@ export class AuthService {
           isEmailVerified: true, // Google already verified their ownership of the email
         },
       });
+    }
+
+    if (user.isSuspended) {
+      throw new ForbiddenException('Your account has been suspended. Please contact support.');
     }
 
     // 3. Generate internal Auth & Refresh Tokens

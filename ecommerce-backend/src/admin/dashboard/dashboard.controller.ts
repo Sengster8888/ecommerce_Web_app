@@ -1,4 +1,4 @@
-import { Controller, Get, UseGuards } from '@nestjs/common';
+import { Controller, Get, Query, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiBearerAuth, ApiOperation } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../../auth/guards/jwt-auth.guard.js';
 import { RolesGuard } from '../../auth/guards/roles.guard.js';
@@ -21,9 +21,10 @@ export class DashboardController {
   }
 
   @Get('sales')
-  @ApiOperation({ summary: 'Get Sales Statistics' })
-  getSales() {
-    return this.dashboardService.getSalesChart();
+  @ApiOperation({ summary: 'Get Sales Statistics (7 or 30 days)' })
+  getSales(@Query('days') days?: string) {
+    const parsedDays = Number(days) === 30 ? 30 : 7;
+    return this.dashboardService.getSalesChart(parsedDays);
   }
 
   @Get('orders')

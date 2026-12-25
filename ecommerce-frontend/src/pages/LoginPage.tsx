@@ -1,7 +1,8 @@
 import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import login3DImage from '../assets/Untitled design.svg';
 import { LoginForm } from '../features/auth/components/LoginForm';
+import { ThemeToggleButton } from '../components/common/ThemeToggleButton';
+import { StoreLogo } from '../components/common/StoreLogo';
 
 export const LoginPage: React.FC = () => {
   
@@ -22,57 +23,46 @@ export const LoginPage: React.FC = () => {
       </div>
 
       {/* Mobile Header */}
-      <header className="md:hidden fixed top-0 w-full z-50 pt-safe bg-[#0f131d]/85 backdrop-blur-md border-b border-white/10 shadow-[0_1px_8px_rgba(0,0,0,0.2)]">
+      <header className="md:hidden fixed top-0 w-full z-50 pt-safe bg-surface/90 backdrop-blur-md border-b border-outline-variant/40 dark:shadow-[0_1px_8px_rgba(0,0,0,0.2)] light:shadow-sm">
         <div className="h-16 px-4 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <button aria-label="Go back" className="w-11 h-11 flex items-center justify-center rounded-xl bg-surface-container/60 hover:bg-surface-container text-on-surface transition-colors shrink-0 cursor-pointer" onClick={() => navigate(-1)} type="button">
               <span className="material-symbols-outlined text-[20px]">arrow_back_ios_new</span>
             </button>
             <Link to="/" className="flex items-center gap-2">
-              <img 
-                src="https://res.cloudinary.com/twnsqgoa/image/upload/v1790070307/Untitled_design.png" 
-                alt="Logo" 
-                className="h-24 w-auto object-contain" 
-              />
+              <StoreLogo className="h-24 w-auto object-contain" />
             </Link>
           </div>
-          {/* <div className="flex items-center">
-            <button aria-label="User profile" className="w-9 h-9 rounded-full bg-surface-container flex items-center justify-center border border-white/10 shadow-sm shrink-0 text-primary hover:bg-surface-container-high transition-colors cursor-pointer">
-              <span className="material-symbols-outlined text-[20px]">person</span>
-            </button>
-          </div> */}
+          <ThemeToggleButton variant="icon" size="sm" />
         </div>
       </header>
 
       {/* Desktop Header */}
-      <header className="hidden md:block fixed top-0 w-full z-50 bg-surface-container-lowest/80 backdrop-blur-xl border-b border-white/10 shadow-[0_1px_8px_rgba(0,0,0,0.3)]">
+      <header className="hidden md:block fixed top-0 w-full z-50 bg-surface-container-lowest/85 backdrop-blur-xl border-b border-outline-variant/40 dark:shadow-[0_1px_8px_rgba(0,0,0,0.3)] light:shadow-sm">
         <div className="h-16 max-w-7xl mx-auto px-4 md:px-6 lg:px-8 flex items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <Link to="/" className="flex items-center gap-2 group">
-            <img 
-              src="https://res.cloudinary.com/twnsqgoa/image/upload/v1790070307/Untitled_design.png" 
-              alt="Logo" 
-              className="h-32 w-auto object-contain group-hover:scale-105 transition-transform" 
-            />
+              <StoreLogo className="h-32 w-auto object-contain group-hover:scale-105 transition-transform" />
             </Link>
           </div>
 
-          <nav className="hidden lg:flex items-center gap-3">
-            <Link
-              to="/login"
-              className="px-4 py-2 rounded-lg bg-surface-container-high text-primary font-semibold text-label-lg transition-colors"
-            >
-              Sign In
-            </Link>
-            <Link
-              to="/register"
-              className="font-label-lg text-label-lg text-on-surface-variant hover:text-on-surface px-4 py-2 rounded-lg transition-colors"
-            >
-              Create Account
-            </Link>
-          </nav>
-
-
+          <div className="flex items-center gap-3">
+            <ThemeToggleButton variant="icon" size="sm" />
+            <nav className="hidden lg:flex items-center gap-3">
+              <Link
+                to="/login"
+                className="px-4 py-2 rounded-lg bg-surface-container-high text-primary font-semibold text-label-lg transition-colors"
+              >
+                Sign In
+              </Link>
+              <Link
+                to="/register"
+                className="font-label-lg text-label-lg text-on-surface-variant hover:text-on-surface px-4 py-2 rounded-lg transition-colors"
+              >
+                Create Account
+              </Link>
+            </nav>
+          </div>
         </div>
       </header>
 

@@ -1,17 +1,14 @@
 import React from 'react';
-import { Link } from 'react-router-dom';
 import { 
   Menu, 
   Search, 
   Bell, 
-  ExternalLink,
   ShieldCheck
 } from 'lucide-react';
-import { useAuth } from '../../features/auth/hooks/useAuth';
 import { useAdminSidebar } from './AdminSidebarContext';
+import { ThemeToggleButton } from '../common/ThemeToggleButton';
 
 export const AdminHeader: React.FC = () => {
-  const { user } = useAuth();
   const { toggleMobileMenu } = useAdminSidebar();
 
   return (
@@ -36,17 +33,7 @@ export const AdminHeader: React.FC = () => {
       </div>
 
       <div className="header-actions">
-        {/* Live Storefront Quick Link */}
-        {/* <Link 
-          to="/shop" 
-          className="store-preview-btn" 
-          target="_blank"
-          rel="noopener noreferrer"
-          title="Open public storefront"
-        >
-          <span>Storefront</span>
-          <ExternalLink size={14} />
-        </Link> */}
+        <ThemeToggleButton variant="icon" size="sm" />
 
         {/* Notifications Icon with dot */}
         <button 
@@ -60,7 +47,7 @@ export const AdminHeader: React.FC = () => {
 
         {/* Security / System indicator */}
         <div 
-          className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 text-xs text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 rounded-lg"
+          className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 text-xs text-emerald-700 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 rounded-lg"
           title="Protected Admin Environment"
         >
           <ShieldCheck size={14} />

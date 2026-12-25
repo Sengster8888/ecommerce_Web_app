@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { PaymentsService } from './payments.service.js';
 import { KhqrService } from './khqr.service.js';
-import { NotFoundException, BadRequestException, ConflictException } from '@nestjs/common';
+import { NotFoundException, BadRequestException, ConflictException, ForbiddenException } from '@nestjs/common';
 import { Decimal } from '@prisma/client/runtime/library';
 
 describe('PaymentsService', () => {
@@ -26,6 +26,15 @@ describe('PaymentsService', () => {
       orderTracking: {
         create: vi.fn(),
       },
+      cart: {
+        findUnique: vi.fn().mockResolvedValue(null),
+      },
+      cartItem: {
+        deleteMany: vi.fn(),
+      },
+      invoice: {
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      },
       $transaction: vi.fn((callback) => callback(prismaMock)),
     };
 
@@ -38,7 +47,11 @@ describe('PaymentsService', () => {
       }),
     };
 
-    service = new PaymentsService(prismaMock, khqrServiceMock);
+    const invoicesServiceMock: any = {
+      createInvoiceForOrder: vi.fn().mockResolvedValue(undefined),
+    };
+
+    service = new PaymentsService(prismaMock, khqrServiceMock, invoicesServiceMock);
   });
 
   describe('initiatePayment', () => {
@@ -159,17 +172,86 @@ describe('PaymentsService', () => {
     it('should allow admin to capture COD payment', async () => {
       prismaMock.payment.findUnique.mockResolvedValue({
         id: BigInt(10),
+        orderId: BigInt(1),
         method: 'cod',
         status: 'PENDING',
+        order: { id: BigInt(1), status: 'CONFIRMED' },
       });
 
       prismaMock.payment.update.mockResolvedValue({
         id: BigInt(10),
+        orderId: BigInt(1),
+        method: 'cod',
+        amount: new Decimal(25),
         status: 'PAID',
+        paidAt: new Date(),
       });
 
-      const result = await service.captureCodPayment(BigInt(10));
+      const result = await service.captureCodPayment(BigInt(10), 'admin-uuid');
       expect(result.status).toBe('PAID');
+      expect(prismaMock.invoice.updateMany).toHaveBeenCalledWith({
+        where: { orderId: BigInt(1) },
+        data: { status: 'PAID' },
+      });
+    });
+  });
+
+  describe('ownership and refund controls', () => {
+    it('should forbid a customer from initiating payment on another user order', async () => {
+      prismaMock.order.findUnique.mockResolvedValue({
+        id: BigInt(1),
+        userId: 'owner-uuid',
+        paymentMethod: 'khqr',
+        payments: [],
+      });
+
+      await expect(
+        service.initiatePayment(BigInt(1), { id: 'other-user', role: 'customer' }),
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('should forbid a customer from viewing another user payment status', async () => {
+      prismaMock.payment.findUnique.mockResolvedValue({
+        id: BigInt(10),
+        status: 'PENDING',
+        order: { userId: 'owner-uuid' },
+      });
+
+      await expect(
+        service.getPaymentStatus(BigInt(10), { id: 'other-user', role: 'customer' }),
+      ).rejects.toThrow(ForbiddenException);
+    });
+
+    it('should allow admin to refund a PAID payment and update invoice status', async () => {
+      prismaMock.payment.findUnique.mockResolvedValue({
+        id: BigInt(10),
+        orderId: BigInt(1),
+        status: 'PAID',
+        order: { id: BigInt(1), status: 'CONFIRMED' },
+      });
+      prismaMock.payment.update.mockResolvedValue({
+        id: BigInt(10),
+        orderId: BigInt(1),
+        status: 'REFUNDED',
+      });
+
+      const result = await service.refundPayment(BigInt(10), 'admin-uuid', 'Customer returned item');
+      expect(result.status).toBe('REFUNDED');
+      expect(prismaMock.invoice.updateMany).toHaveBeenCalledWith({
+        where: { orderId: BigInt(1) },
+        data: { status: 'REFUNDED' },
+      });
+    });
+
+    it('should reject refunding a non-PAID payment', async () => {
+      prismaMock.payment.findUnique.mockResolvedValue({
+        id: BigInt(10),
+        orderId: BigInt(1),
+        status: 'PENDING',
+        order: { id: BigInt(1), status: 'PENDING' },
+      });
+
+      await expect(service.refundPayment(BigInt(10), 'admin-uuid')).rejects.toThrow(BadRequestException);
     });
   });
 });

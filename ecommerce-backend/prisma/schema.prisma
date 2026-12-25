@@ -23,6 +23,7 @@ model User {
   passwordHash     String?  @map("password_hash") @db.VarChar(255)
   refreshTokenHash String?  @map("refresh_token_hash") @db.VarChar(255) // Added for secure JWT rotation
   isEmailVerified  Boolean  @default(false) @map("is_email_verified") // Added to track OTP verification state
+  isSuspended      Boolean  @default(false) @map("is_suspended")
   role             String   @db.VarChar(20) // 'customer' or 'admin'
   createdAt        DateTime @default(now()) @map("created_at") @db.Timestamp
   updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamp

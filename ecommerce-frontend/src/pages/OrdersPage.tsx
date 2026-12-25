@@ -43,8 +43,11 @@ export const OrdersPage: React.FC = () => {
     setLoading(true);
     try {
       const orderList = await fetchMyOrdersApi();
-      // Show all orders that were successfully placed (not pending payment)
-      const confirmedOrders = orderList.filter((o) => o.status !== 'PENDING');
+      // Show only trackable orders (exclude PENDING, CANCELLED, and REJECTED)
+      const trackableStatuses = new Set(['CONFIRMED', 'PROCESSING', 'SHIPPED', 'DELIVERED']);
+      const confirmedOrders = orderList.filter((o) =>
+        trackableStatuses.has(String(o.status || '').toUpperCase())
+      );
       setOrders(confirmedOrders);
 
       if (confirmedOrders.length > 0) {
@@ -185,7 +188,6 @@ export const OrdersPage: React.FC = () => {
   }
 
   const orderNumDisplay = selectedOrder.orderNumber || `#ORD-${selectedOrder.id}`;
-  const totalUsd = parsePrice(selectedOrder.totalAmount);
 
   return (
     <div className="min-h-screen bg-surface font-body-md text-on-surface flex flex-col justify-between antialiased">
@@ -207,7 +209,7 @@ export const OrdersPage: React.FC = () => {
                   className="w-full sm:w-auto bg-surface-container-high text-on-surface font-mono font-bold text-sm px-space-md py-space-xs rounded-xl border border-white/10 focus:outline-none focus:border-secondary cursor-pointer transition-colors"
                 >
                   {orders.map((ord) => (
-                    <option key={ord.id} value={String(ord.id)} className="bg-[#171b26] text-white">
+                    <option key={ord.id} value={String(ord.id)}>
                       {ord.orderNumber || `#ORD-${ord.id}`} — ${parsePrice(ord.totalAmount).toFixed(2)} [ {ord.status} ]
                     </option>
                   ))}

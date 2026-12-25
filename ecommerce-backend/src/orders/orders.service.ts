@@ -1,10 +1,12 @@
-import { Injectable, BadRequestException, ConflictException, NotFoundException, Logger } from '@nestjs/common';
+import { Injectable, BadRequestException, ConflictException, NotFoundException, Logger, Optional } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { CheckoutDto, PaymentMethod } from './dto/checkout.dto.js';
 import { TelegramService } from '../telegram/telegram.service.js';
 import { DiscountsService } from '../discounts/discounts.service.js';
 import { Decimal } from '@prisma/client/runtime/library';
 import { InvoicesService } from './invoices.service.js';
+import { calculateShippingFee } from './shipping.util.js';
+import { MailService } from '../mail/mail.service.js';
 
 @Injectable()
 export class OrdersService {
@@ -15,6 +17,7 @@ export class OrdersService {
     private readonly telegramService: TelegramService,
     private readonly discountsService: DiscountsService,
     private readonly invoicesService: InvoicesService,
+    @Optional() private readonly mailService?: MailService,
   ) {}
 
   async checkout(userId: string, dto: CheckoutDto) {
@@ -70,6 +73,26 @@ export class OrdersService {
           });
         }
 
+        // Validate & decrement variant stock if color or size is present
+        let matchedVariant: { id: bigint; stock: number } | null = null;
+        if (item.selectedColor || item.selectedSize) {
+          matchedVariant = await tx.productVariant.findFirst({
+            where: {
+              productId: product.id,
+              color: item.selectedColor ?? null,
+              size: item.selectedSize ?? null,
+            },
+          });
+          if (matchedVariant && matchedVariant.stock < item.quantity) {
+            const variantLabel = [item.selectedColor, item.selectedSize].filter(Boolean).join(' / ');
+            throw new ConflictException({
+              statusCode: 409,
+              errorCode: 'INSUFFICIENT_STOCK',
+              message: `Variant "${variantLabel}" for "${product.name}" has insufficient stock. Only ${matchedVariant.stock} items remaining.`,
+            });
+          }
+        }
+
         // Calculate pricing
         const itemPrice = dbProduct.price;
         const lineTotal = Number(itemPrice) * item.quantity;
@@ -87,25 +110,16 @@ export class OrdersService {
           },
         });
 
-        // Decrement variant stock if color or size is present
-        if (item.selectedColor || item.selectedSize) {
-          const v = await tx.productVariant.findFirst({
-            where: {
-              productId: product.id,
-              ...(item.selectedColor ? { color: item.selectedColor } : { color: null }),
-              ...(item.selectedSize ? { size: item.selectedSize } : { size: null }),
+        // Decrement variant stock if matched
+        if (matchedVariant) {
+          await tx.productVariant.update({
+            where: { id: matchedVariant.id },
+            data: {
+              stock: {
+                decrement: item.quantity,
+              },
             },
           });
-          if (v) {
-            await tx.productVariant.update({
-              where: { id: v.id },
-              data: {
-                stock: {
-                  decrement: item.quantity,
-                },
-              },
-            });
-          }
         }
 
         // Queue order item snapshot data
@@ -151,8 +165,9 @@ export class OrdersService {
         });
       }
 
-      // Calculate flat rates/fees (Free Shipping: $0.00)
-      const shippingFee = 0.00; 
+      // Calculate province-based shipping fee (Cambodia zones + free shipping threshold)
+      const shippingCalc = calculateShippingFee(address.province, subtotal);
+      const shippingFee = shippingCalc.shippingFee;
       const discountNum = Number(calculatedDiscount);
       const totalAmount = Math.max(0, subtotal - discountNum + shippingFee);
 
@@ -222,15 +237,57 @@ export class OrdersService {
       if (newOrder.paymentMethod === PaymentMethod.COD) {
         this.telegramService.sendNewOrderNotification(newOrder.id);
         this.invoicesService.createInvoiceForOrder(newOrder.id);
+
+        if (this.mailService) {
+          const fullOrder = await this.prisma.order.findUnique({
+            where: { id: newOrder.id },
+            include: { user: true, address: true, items: true },
+          });
+          if (fullOrder?.user?.email) {
+            void this.mailService.sendOrderConfirmationEmail({
+              to: fullOrder.user.email,
+              customerName: fullOrder.user.name,
+              orderNumber: fullOrder.orderNumber,
+              paymentMethod: fullOrder.paymentMethod,
+              subtotal: Number(fullOrder.subtotal),
+              discountAmount: Number(fullOrder.discountAmount),
+              shippingFee: Number(fullOrder.shippingFee),
+              totalAmount: Number(fullOrder.totalAmount),
+              addressSummary: `${fullOrder.address.streetLine}, ${fullOrder.address.commune}, ${fullOrder.address.city}, ${fullOrder.address.province}`,
+              items: fullOrder.items.map((item) => ({
+                productNameSnapshot: item.productNameSnapshot,
+                colorSnapshot: item.colorSnapshot,
+                sizeSnapshot: item.sizeSnapshot,
+                quantity: item.quantity,
+                unitPrice: Number(item.unitPrice),
+                lineTotal: Number(item.lineTotal),
+              })),
+            });
+          }
+        }
       }
     } catch (error: any) {
-      this.logger.error(`Telegram notification failed to trigger: ${error.message}`);
+      this.logger.error(`Outbound notification failed to trigger: ${error.message}`);
     }
 
     return newOrder;
   }
 
   // --- QUERY UTILITIES ---
+
+  async estimateShipping(userId: string, addressId?: string, province?: string, subtotal = 0) {
+    let resolvedProvince = province || '';
+    if (addressId) {
+      const address = await this.prisma.address.findFirst({
+        where: { id: BigInt(addressId), userId },
+        select: { province: true },
+      });
+      if (address) {
+        resolvedProvince = address.province;
+      }
+    }
+    return calculateShippingFee(resolvedProvince, Number.isFinite(subtotal) ? subtotal : 0);
+  }
 
   async getUserOrders(userId: string) {
     return this.prisma.order.findMany({
@@ -301,7 +358,7 @@ export class OrdersService {
         data: { status: 'FAILED' },
       });
 
-      // 3. Restore product stock
+      // 3. Restore product and variant stock
       for (const item of order.items) {
         await tx.product.update({
           where: { id: item.productId },
@@ -310,9 +367,30 @@ export class OrdersService {
             status: 'active', // Ensure it's active if it was previously out of stock
           },
         });
+
+        if (item.colorSnapshot || item.sizeSnapshot) {
+          await tx.productVariant.updateMany({
+            where: {
+              productId: item.productId,
+              color: item.colorSnapshot ?? null,
+              size: item.sizeSnapshot ?? null,
+            },
+            data: {
+              stock: { increment: item.quantity },
+            },
+          });
+        }
       }
 
-      // 4. Cart restoration is no longer needed since PENDING orders (KHQR) do not clear the cart until successful payment.
+      // 4. Write audit log for customer cancellation
+      await tx.orderTracking.create({
+        data: {
+          orderId: order.id,
+          status: 'CANCELLED',
+          note: 'Order cancelled by customer.',
+          changedByUserId: userId,
+        },
+      });
 
       return updatedOrder;
     });

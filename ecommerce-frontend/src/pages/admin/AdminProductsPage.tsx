@@ -121,17 +121,18 @@ const AdminProductsPage: React.FC = () => {
         });
       }
 
-      Object.keys(formData).forEach(key => {
-        if (key === 'colors' || key === 'sizes') {
-          data.append(key, JSON.stringify((formData as any)[key]));
-        } else if (key === 'variantStocks') {
-          if (variantsList.length > 0) {
-            data.append('variants', JSON.stringify(variantsList));
-          }
-        } else if (key !== 'imageUrl' && (formData as any)[key] !== '') {
-          data.append(key, (formData as any)[key]);
-        }
-      });
+      data.append('name', formData.name);
+      data.append('slug', formData.slug);
+      data.append('description', formData.description || '');
+      data.append('price', String(formData.price));
+      data.append('stock', String(formData.stock || 0));
+      if (formData.categoryId) {
+        data.append('categoryId', String(formData.categoryId));
+      }
+      data.append('status', formData.status || 'active');
+      data.append('colors', JSON.stringify(formData.colors));
+      data.append('sizes', JSON.stringify(formData.sizes));
+      data.append('variants', JSON.stringify(variantsList));
       
       if (file) {
         data.append('file', file);
@@ -148,9 +149,10 @@ const AdminProductsPage: React.FC = () => {
       }
       setIsModalOpen(false);
       fetchData();
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to save product', err);
-      alert('Failed to save product. Check required fields and unique slug.');
+      const msg = err?.response?.data?.message || 'Failed to save product. Check required fields and unique slug.';
+      alert(Array.isArray(msg) ? msg.join(', ') : msg);
     }
   };
 
@@ -159,9 +161,23 @@ const AdminProductsPage: React.FC = () => {
     try {
       await apiClient.delete(ENDPOINTS.ADMIN.PRODUCT_DETAIL(id));
       fetchData();
-    } catch (err) {
+    } catch (err: any) {
       console.error('Failed to delete product', err);
-      alert('Failed to delete product.');
+      if (err?.response?.status === 409) {
+        const shouldDeactivate = window.confirm(
+          `${err.response?.data?.message || 'This product is linked to existing orders and cannot be deleted.'}\n\nWould you like to mark it as Inactive (hidden from storefront) instead?`,
+        );
+        if (shouldDeactivate) {
+          try {
+            await apiClient.patch(ENDPOINTS.ADMIN.PRODUCT_DETAIL(id), { status: 'inactive' });
+            fetchData();
+          } catch (deactivateErr: any) {
+            alert(deactivateErr?.response?.data?.message || 'Failed to mark product as inactive.');
+          }
+        }
+        return;
+      }
+      alert(err?.response?.data?.message || 'Failed to delete product.');
     }
   };
 
@@ -203,7 +219,14 @@ const AdminProductsPage: React.FC = () => {
       }
 
       setFormData({
-        ...product,
+        id: String(product.id || ''),
+        name: product.name || '',
+        description: product.description || '',
+        slug: product.slug || '',
+        price: product.price !== undefined ? String(product.price) : '',
+        stock: product.stock !== undefined ? String(product.stock) : '',
+        categoryId: product.categoryId !== undefined ? String(product.categoryId) : (categories[0]?.id || ''),
+        status: product.status || 'active',
         imageUrl: product.imageUrl || '',
         colors: productColors,
         sizes: productSizes,
@@ -743,7 +766,7 @@ const AdminProductsPage: React.FC = () => {
                                     )}
                                     <span>{color}</span>
                                   </td>
-                                  <td style={{ padding: '0.5rem 0.75rem', color: '#cbd5e1', fontWeight: 'bold' }}>
+                                  <td style={{ padding: '0.5rem 0.75rem', color: 'var(--admin-text)', fontWeight: 'bold' }}>
                                     {size}
                                   </td>
                                   <td style={{ padding: '0.5rem 0.75rem', textAlign: 'right' }}>
@@ -841,7 +864,7 @@ const AdminProductsPage: React.FC = () => {
                             const currentStock = formData.variantStocks[key] !== undefined ? formData.variantStocks[key] : (Number(formData.stock) || 0);
                             return (
                               <tr key={key} style={{ borderBottom: '1px solid rgba(255, 255, 255, 0.05)' }}>
-                                <td style={{ padding: '0.5rem 0.75rem', color: '#cbd5e1', fontWeight: 'bold' }}>
+                                <td style={{ padding: '0.5rem 0.75rem', color: 'var(--admin-text)', fontWeight: 'bold' }}>
                                   {size}
                                 </td>
                                 <td style={{ padding: '0.5rem 0.75rem', textAlign: 'right' }}>

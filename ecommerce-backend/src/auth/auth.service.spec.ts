@@ -3,7 +3,7 @@ import { AuthService } from './auth.service.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { JwtService } from '@nestjs/jwt';
 import { MailService } from '../mail/mail.service.js';
-import { BadRequestException } from '@nestjs/common';
+import { BadRequestException, ForbiddenException } from '@nestjs/common';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 
 describe('AuthService (2-Step OTP Registration)', () => {
@@ -221,6 +221,20 @@ describe('AuthService (2-Step OTP Registration)', () => {
           newPassword: 'NewSuperPassword123!',
         }),
       ).rejects.toThrow(BadRequestException);
+    });
+    it('should reject login for a suspended user', async () => {
+      prisma.user.findUnique.mockResolvedValue({
+        id: 'user-suspended',
+        email: 'suspended@example.com',
+        isEmailVerified: true,
+        isSuspended: true,
+        passwordHash: 'hashed',
+        role: 'customer',
+      });
+
+      await expect(
+        service.login('suspended@example.com', 'Password123!'),
+      ).rejects.toThrow(ForbiddenException);
     });
   });
 });

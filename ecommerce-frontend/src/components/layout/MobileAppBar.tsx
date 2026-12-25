@@ -1,5 +1,6 @@
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
+import { ThemeToggleButton } from '../common/ThemeToggleButton';
 
 export interface MobileAppBarProps {
   title?: string | React.ReactNode;
@@ -9,6 +10,7 @@ export interface MobileAppBarProps {
   leftAction?: React.ReactNode;
   children?: React.ReactNode;
   className?: string;
+  showThemeToggle?: boolean;
 }
 
 export const MobileAppBar: React.FC<MobileAppBarProps> = ({
@@ -19,6 +21,7 @@ export const MobileAppBar: React.FC<MobileAppBarProps> = ({
   leftAction,
   children,
   className = '',
+  showThemeToggle = true,
 }) => {
   const navigate = useNavigate();
 
@@ -31,7 +34,7 @@ export const MobileAppBar: React.FC<MobileAppBarProps> = ({
   };
 
   return (
-    <header className={`fixed top-0 inset-x-0 w-full z-50 bg-surface/80 backdrop-blur-xl shadow-[0_4px_20px_-2px_rgba(0,0,0,0.5)] pt-safe ${className}`}>
+    <header className={`fixed top-0 inset-x-0 w-full z-50 bg-surface/85 backdrop-blur-xl border-b border-outline-variant/30 dark:shadow-[0_4px_20px_-2px_rgba(0,0,0,0.5)] light:shadow-sm pt-safe transition-colors ${className}`}>
       <div className="h-16 px-5 sm:px-6 flex items-center justify-between">
         {children ? (
           children
@@ -54,8 +57,9 @@ export const MobileAppBar: React.FC<MobileAppBarProps> = ({
                 </span>
               )}
             </div>
-            {rightAction && (
+            {(showThemeToggle || rightAction) && (
               <div className="flex items-center gap-2 shrink-0">
+                {showThemeToggle && <ThemeToggleButton variant="icon" size="sm" />}
                 {rightAction}
               </div>
             )}

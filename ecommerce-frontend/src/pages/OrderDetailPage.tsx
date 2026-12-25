@@ -212,7 +212,7 @@ export const OrderDetailPage: React.FC = () => {
                     <div className="pt-space-sm flex items-center justify-center gap-space-sm">
                       <Link
                         to="/orders"
-                        className="py-space-sm px-space-lg rounded-xl bg-tertiary text-on-tertiary-container font-label-lg text-label-lg font-bold shadow-md hover:brightness-110 transition-all flex items-center gap-2"
+                        className="py-space-sm px-space-lg rounded-xl bg-tertiary text-on-tertiary font-label-lg text-label-lg font-bold shadow-md hover:brightness-110 transition-all flex items-center gap-2"
                       >
                         <span className="material-symbols-outlined text-[20px]">local_shipping</span>
                         <span>Track Order Status</span>
@@ -605,12 +605,12 @@ export const OrderDetailPage: React.FC = () => {
                             {(item.colorSnapshot || item.sizeSnapshot) && (
                               <div className="flex flex-wrap items-center gap-1.5 my-0.5">
                                 {item.colorSnapshot && (
-                                  <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-surface-container-high border border-white/5 text-slate-300">
+                                  <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-surface-container-high border border-white/5 text-on-surface-variant">
                                     Color: {item.colorSnapshot}
                                   </span>
                                 )}
                                 {item.sizeSnapshot && (
-                                  <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-surface-container-high border border-white/5 text-slate-300">
+                                  <span className="text-[11px] font-medium px-2 py-0.5 rounded bg-surface-container-high border border-white/5 text-on-surface-variant">
                                     Size: {item.sizeSnapshot}
                                   </span>
                                 )}
@@ -738,47 +738,47 @@ export const OrderDetailPage: React.FC = () => {
 
       {/* Payment Success Modal Popup */}
       {showSuccessModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-md animate-fadeIn">
-          <div className="relative w-full max-w-md bg-[#131722] border border-emerald-500/40 rounded-3xl p-6 sm:p-8 shadow-[0_0_60px_rgba(16,185,129,0.3)] text-center space-y-5 animate-scaleUp">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/70 backdrop-blur-md animate-fadeIn">
+          <div className="relative w-full max-w-md bg-surface-container-low border border-emerald-500/40 rounded-3xl p-6 sm:p-8 shadow-[0_0_60px_rgba(16,185,129,0.25)] text-center space-y-5 animate-scaleUp">
             {/* Close X Button */}
             <button
               type="button"
               onClick={() => setShowSuccessModal(false)}
-              className="absolute top-4 right-4 text-slate-400 hover:text-white p-1 rounded-full bg-slate-800/50 hover:bg-slate-700 transition-colors"
+              className="absolute top-4 right-4 text-on-surface-variant hover:text-on-surface p-1 rounded-full bg-surface-container hover:bg-surface-container-high transition-colors"
             >
               <span className="material-symbols-outlined text-[20px]">close</span>
             </button>
 
             {/* Glowing Success Badge Icon */}
             <div className="relative w-20 h-20 mx-auto flex items-center justify-center">
-              <div className="w-20 h-20 rounded-full bg-gradient-to-br from-emerald-500 to-teal-600 text-slate-950 flex items-center justify-center shadow-[0_0_30px_rgba(16,185,129,0.6)]">
+              <div className="w-20 h-20 rounded-full bg-gradient-to-br from-emerald-500 to-teal-600 text-white flex items-center justify-center shadow-[0_0_30px_rgba(16,185,129,0.5)]">
                 <span className="material-symbols-outlined text-[44px] font-bold">check_circle</span>
               </div>
             </div>
 
             {/* Title & Details */}
             <div className="space-y-2">
-              <h3 className="font-outfit font-extrabold text-2xl text-white tracking-tight">
+              <h3 className="font-outfit font-extrabold text-2xl text-on-surface tracking-tight">
                 Payment Successful!
               </h3>
-              <p className="text-slate-300 font-sans text-xs">
-                Your transaction via NBC Bakong KHQR has been verified & confirmed.
+              <p className="text-on-surface-variant font-sans text-xs">
+                Your transaction via NBC Bakong KHQR has been verified &amp; confirmed.
               </p>
             </div>
 
             {/* Order Info Card */}
-            <div className="bg-[#1a1f2c] rounded-2xl p-4 border border-white/5 space-y-2 text-left">
+            <div className="bg-surface-container rounded-2xl p-4 border border-outline-variant/40 space-y-2 text-left">
               <div className="flex justify-between items-center text-xs">
-                <span className="text-slate-400">Order Reference:</span>
-                <span className="font-mono font-bold text-emerald-400">{orderNumDisplay}</span>
+                <span className="text-on-surface-variant">Order Reference:</span>
+                <span className="font-mono font-bold text-tertiary">{orderNumDisplay}</span>
               </div>
               <div className="flex justify-between items-center text-xs">
-                <span className="text-slate-400">Amount Paid:</span>
-                <span className="font-mono font-bold text-white">${totalAmountUsd.toFixed(2)} USD</span>
+                <span className="text-on-surface-variant">Amount Paid:</span>
+                <span className="font-mono font-bold text-on-surface">${totalAmountUsd.toFixed(2)} USD</span>
               </div>
               <div className="flex justify-between items-center text-xs">
-                <span className="text-slate-400">Khmer Riel:</span>
-                <span className="font-mono text-cyan-400">{totalAmountKhr.toLocaleString()} ៛</span>
+                <span className="text-on-surface-variant">Khmer Riel:</span>
+                <span className="font-mono text-secondary">{totalAmountKhr.toLocaleString()} ៛</span>
               </div>
             </div>
 
@@ -787,14 +787,14 @@ export const OrderDetailPage: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setShowSuccessModal(false)}
-                className="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-slate-950 font-outfit font-bold text-sm flex items-center justify-center gap-2 shadow-[0_0_20px_rgba(16,185,129,0.4)] transition-all cursor-pointer"
+                className="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-white font-outfit font-bold text-sm flex items-center justify-center gap-2 shadow-[0_0_20px_rgba(16,185,129,0.4)] transition-all cursor-pointer"
               >
                 <span className="material-symbols-outlined text-[20px]">local_shipping</span>
                 <span>Track Order Fulfillment</span>
               </button>
               <Link
                 to="/products"
-                className="w-full py-3 px-6 rounded-2xl bg-[#1c2230] hover:bg-[#252c3d] text-slate-300 font-sans text-xs font-semibold flex items-center justify-center gap-2 transition-all block"
+                className="w-full py-3 px-6 rounded-2xl bg-surface-container hover:bg-surface-container-high text-on-surface font-sans text-xs font-semibold flex items-center justify-center gap-2 transition-all block border border-outline-variant/40"
               >
                 <span>Continue Shopping</span>
               </Link>

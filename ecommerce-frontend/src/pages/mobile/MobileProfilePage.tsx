@@ -13,9 +13,11 @@ import {
   type CreateAddressData,
 } from '../../features/addresses/api/addresses.api';
 import { fetchMyOrdersApi, type OrderDetail } from '../../features/orders/api/orders.api';
-import { fetchCart } from '../../features/cart/api/cart.api';
 import { submitProductRatingApi } from '../../features/reviews/api/reviews.api';
 import { MobileBottomNav } from '../../components/layout/MobileBottomNav';
+import { ThemeToggleButton } from '../../components/common/ThemeToggleButton';
+import { StoreLogo } from '../../components/common/StoreLogo';
+import { LogoutConfirmDialog } from '../../components/common/LogoutConfirmDialog';
 
 export const MobileProfilePage: React.FC = () => {
   const navigate = useNavigate();
@@ -32,7 +34,6 @@ export const MobileProfilePage: React.FC = () => {
     pendingReviews: 0,
     savedLocationsCount: 0,
   });
-  const [, setCartCount] = useState<number>(0);
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
 
   // Address Modals
@@ -65,6 +66,8 @@ export const MobileProfilePage: React.FC = () => {
   const [editAvatarUrl, setEditAvatarUrl] = useState('');
   const [editProfileLoading, setEditProfileLoading] = useState(false);
   const [isAvatarPreviewOpen, setIsAvatarPreviewOpen] = useState(false);
+  const [isLogoutModalOpen, setIsLogoutModalOpen] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
 
   const showToast = (msg: string, type: 'success' | 'error' = 'success') => {
     setToast({ message: msg, type });
@@ -73,18 +76,14 @@ export const MobileProfilePage: React.FC = () => {
 
   const loadData = useCallback(async () => {
     try {
-      const [addrRes, orderRes, statsRes, cartRes] = await Promise.all([
+      const [addrRes, orderRes, statsRes] = await Promise.all([
         fetchAddressesApi(),
         fetchMyOrdersApi(),
         getMeStatsApi(),
-        fetchCart().catch(() => null),
       ]);
       setAddresses(addrRes);
       setOrders(orderRes.filter((o) => o.status === 'CONFIRMED' || o.status === 'SHIPPED' || o.status === 'PROCESSING' || o.status === 'DELIVERED'));
       setProfileStats(statsRes);
-      if (cartRes && cartRes.items) {
-        setCartCount(cartRes.items.reduce((acc: number, item: any) => acc + item.quantity, 0));
-      }
     } catch (err) {
       console.error('Error loading profile data:', err);
     }
@@ -263,13 +262,14 @@ export const MobileProfilePage: React.FC = () => {
 
   return (
     <div className="bg-surface text-on-surface font-body-md min-h-screen flex flex-col selection:bg-primary-container selection:text-on-primary-container">
-      <header className="fixed top-0 w-full z-50 pt-safe bg-surface/80 backdrop-blur-xl shadow-[0_1px_8px_rgba(0,0,0,0.15)]">
+      <header className="fixed top-0 w-full z-50 pt-safe bg-surface/85 backdrop-blur-xl border-b border-outline-variant/30 dark:shadow-[0_1px_8px_rgba(0,0,0,0.25)] light:shadow-sm transition-colors">
         <div className="h-16 px-container-padding-mobile flex items-center justify-between gap-space-sm">
           <div className="flex items-center gap-space-sm min-w-0">
-            <img alt="Brand logo" className="h-24 w-auto object-contain shrink-0" src="https://res.cloudinary.com/twnsqgoa/image/upload/v1790070307/Untitled_design.png" />
+            <StoreLogo className="h-24 w-auto object-contain shrink-0" />
           </div>
-          <div className="flex items-center gap-space-2xs shrink-0">
-            <button aria-label="Logout" onClick={() => logout()} className="w-11 h-11 flex items-center justify-center rounded-full text-error hover:text-error-container transition-colors">
+          <div className="flex items-center gap-space-xs shrink-0">
+            <ThemeToggleButton variant="icon" size="sm" />
+            <button aria-label="Logout" onClick={() => setIsLogoutModalOpen(true)} className="w-11 h-11 flex items-center justify-center rounded-full text-error hover:text-error-container transition-colors">
               <span className="material-symbols-outlined text-[24px]">logout</span>
             </button>
           </div>
@@ -279,8 +279,17 @@ export const MobileProfilePage: React.FC = () => {
       <main className="flex-1 flex flex-col relative w-full pt-16 pb-24 bg-surface">
         <div className="flex flex-col w-full px-container-padding-mobile space-y-space-md pb-12">
           
+          {/* Appearance Theme Card */}
+          <div className="rounded-xl bg-surface-container p-space-sm border border-outline-variant/30 flex items-center justify-between gap-3 mt-4 shadow-sm">
+            <div className="flex items-center gap-2 min-w-0">
+              <span className="material-symbols-outlined text-primary text-[20px]">palette</span>
+              <span className="font-label-lg text-label-lg text-on-surface truncate">Theme</span>
+            </div>
+            <ThemeToggleButton variant="segmented" />
+          </div>
+
           {/* Top User Profile Summary Card */}
-          <div className="relative overflow-hidden rounded-xl bg-surface-container p-space-md shadow-xl backdrop-blur-xl mt-4">
+          <div className="relative overflow-hidden rounded-xl bg-surface-container p-space-md shadow-xl backdrop-blur-xl">
             <div className="absolute -top-12 -right-12 w-36 h-36 bg-primary-container/20 rounded-full blur-2xl pointer-events-none"></div>
             <div className="absolute -bottom-8 -left-8 w-32 h-32 bg-secondary/15 rounded-full blur-xl pointer-events-none"></div>
             <div className="relative flex items-start gap-space-sm">
@@ -861,6 +870,21 @@ export const MobileProfilePage: React.FC = () => {
           </div>
         </div>
       )}
+
+      <LogoutConfirmDialog
+        isOpen={isLogoutModalOpen}
+        isLoading={isLoggingOut}
+        onClose={() => setIsLogoutModalOpen(false)}
+        onConfirm={async () => {
+          try {
+            setIsLoggingOut(true);
+            await logout();
+          } finally {
+            setIsLoggingOut(false);
+            setIsLogoutModalOpen(false);
+          }
+        }}
+      />
 
       {/* Bottom Nav */}
       <MobileBottomNav />

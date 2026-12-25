@@ -3,10 +3,12 @@ import type { AuthContextType, LoginCredentials, RegisterData, VerifyOtpData, Fo
 import { getMeApi, loginApi, logoutApi, registerApi, verifyOtpApi, forgotPasswordApi, resetPasswordApi } from '../features/auth/api/auth.api';
 
 import { getAccessToken, setAccessToken } from '../api/axios';
+import { useAlert } from './AlertContext';
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const { showSuccessAlert } = useAlert();
   const [user, setUser] = useState<User | null>(null);
   const [accessToken, setAccessTokenState] = useState<string | null>(getAccessToken());
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -143,7 +145,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   };
 
   const logout = async () => {
-
     try {
       setIsLoading(true);
       await logoutApi();
@@ -154,6 +155,12 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setAccessTokenState(null);
       setUser(null);
       setIsLoading(false);
+      showSuccessAlert({
+        title: 'Logged Out Successfully',
+        message: 'You have been signed out of your account. See you again soon!',
+        buttonLabel: 'OK',
+        autoCloseMs: 2200,
+      });
     }
   };
 

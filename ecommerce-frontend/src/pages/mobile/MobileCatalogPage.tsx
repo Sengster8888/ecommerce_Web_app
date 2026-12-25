@@ -1,17 +1,20 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useCategories, useProducts } from '../../features/products/hooks/useProducts';
-import { fetchCart, addToCartApi } from '../../features/cart/api/cart.api';
+import { useCart } from '../../features/cart/hooks/useCart';
 import { parsePrice } from '../../utils/price.utils';
 import { useAuth } from '../../features/auth/hooks/useAuth';
 import type { Product } from '../../features/products/types/product.types';
 import { MobileBottomNav } from '../../components/layout/MobileBottomNav';
+import { ThemeToggleButton } from '../../components/common/ThemeToggleButton';
+import { StoreLogo } from '../../components/common/StoreLogo';
 import { useWishlist } from '../../features/wishlist/context/WishlistContext';
 
 const MobileCatalogPage: React.FC = () => {
   const navigate = useNavigate();
   const { categories } = useCategories();
-  const { user } = useAuth();
+  const { user, isAuthenticated } = useAuth();
+  const { addToCart } = useCart();
   const { toggleWishlist, isWishlisted } = useWishlist();
   
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
@@ -20,7 +23,6 @@ const MobileCatalogPage: React.FC = () => {
   
   const { products, loading: loadingProducts, total: totalProducts, setParams } = useProducts({ page: 1, limit: 50 });
 
-  const [, setCartCount] = useState(0);
   const [toastMessage, setToastMessage] = useState<{title: string; desc: string} | null>(null);
 
   const showToast = (title: string, desc: string) => {
@@ -30,24 +32,17 @@ const MobileCatalogPage: React.FC = () => {
     }, 2800);
   };
 
-  const loadCart = async () => {
-    try {
-      const cart = await fetchCart();
-      if (cart && cart.items) {
-        setCartCount(cart.items.reduce((acc: number, item: any) => acc + item.quantity, 0));
-      }
-    } catch (err) {}
-  };
-
-  useEffect(() => {
-    loadCart();
-  }, []);
-
   const handleAddToCart = async (product: Product, quantity: number = 1) => {
-    setCartCount((prev) => prev + quantity);
-    await addToCartApi({ productId: product.id, quantity });
-    await loadCart();
-    showToast(`${product.name.split(' ')[0]} added!`, 'Bakong KHQR checkout ready');
+    if (!isAuthenticated) {
+      navigate('/login');
+      return;
+    }
+    try {
+      await addToCart({ productId: product.id, quantity }, product);
+      showToast(`${product.name.split(' ')[0]} added!`, 'Bakong KHQR checkout ready');
+    } catch (err: any) {
+      showToast('Unable to add item', err?.response?.data?.message || 'Please check stock availability');
+    }
   };
 
   const [, setCountdown] = useState({ hours: '08', minutes: '42', seconds: '17' });
@@ -94,7 +89,7 @@ const MobileCatalogPage: React.FC = () => {
   return (
     <div className="bg-surface text-on-surface font-body-md min-h-screen flex flex-col selection:bg-primary-container selection:text-on-primary-container">
       {/* HEADER */}
-      <header className="fixed top-0 inset-x-0 z-50 bg-surface-container-lowest/80 backdrop-blur-xl shadow-[0_4px_20px_-2px_rgba(0,0,0,0.5)] pt-safe">
+      <header className="fixed top-0 inset-x-0 z-50 bg-surface-container-lowest/85 backdrop-blur-xl border-b border-outline-variant/30 dark:shadow-[0_4px_20px_-2px_rgba(0,0,0,0.5)] light:shadow-sm pt-safe transition-colors">
         <div className="h-16 px-container-padding-mobile flex items-center justify-between">
           {isSearchVisible ? (
             <div className="flex items-center w-full gap-space-xs">
@@ -129,14 +124,11 @@ const MobileCatalogPage: React.FC = () => {
           ) : (
             <>
               <div className="flex items-center gap-space-xs">
-                <img 
-                  alt="Brand logo" 
-                  className="h-24 w-auto object-contain" 
-                  src="https://res.cloudinary.com/twnsqgoa/image/upload/v1790070307/Untitled_design.png" 
-                />
+                <StoreLogo className="h-24 w-auto object-contain" />
               </div>
               <div className="flex items-center gap-space-xs">
-                <button aria-label="Search catalog" className="min-w-[48px] min-h-[48px] w-12 h-12 flex items-center justify-center text-on-surface-variant hover:text-secondary active:scale-95 transition-all rounded-full" onClick={() => setIsSearchVisible(true)}>
+                <ThemeToggleButton variant="icon" size="sm" />
+                <button aria-label="Search catalog" className="min-w-[44px] min-h-[44px] w-11 h-11 flex items-center justify-center text-on-surface-variant hover:text-secondary active:scale-95 transition-all rounded-full" onClick={() => setIsSearchVisible(true)}>
                   <span className="material-symbols-outlined text-[24px]">search</span>
                 </button>
                 <div className="flex items-center justify-center pl-space-2xs cursor-pointer" onClick={() => navigate('/profile')}>
@@ -252,18 +244,29 @@ const MobileCatalogPage: React.FC = () => {
             </button>
           </aside> */}
 
-          {/* Toast Notification */}
-          <div className={`fixed top-20 inset-x-4 z-50 transform transition-all duration-300 flex items-center justify-between p-space-sm rounded-xl bg-surface-container-highest shadow-[0_12px_32px_rgba(0,0,0,0.8)] ${toastMessage ? 'translate-y-0 opacity-100' : '-translate-y-16 opacity-0 pointer-events-none'}`}>
-            <div className="flex items-center gap-space-xs">
-              <span className="w-7 h-7 rounded-full bg-tertiary-container flex items-center justify-center text-on-tertiary">
-                <span className="material-symbols-outlined text-[16px]">check</span>
+          {/* Clean Top Toast Notification */}
+          <div
+            role="status"
+            aria-live="polite"
+            className={`fixed top-20 inset-x-4 z-50 flex justify-center pointer-events-none transform transition-all duration-300 ${
+              toastMessage ? 'translate-y-0 opacity-100' : '-translate-y-4 opacity-0'
+            }`}
+          >
+            <div className="flex items-center gap-2.5 max-w-sm w-full px-4 py-3 rounded-2xl bg-surface-container-low/95 backdrop-blur-xl border border-tertiary/40 dark:shadow-[0_12px_32px_rgba(0,0,0,0.55)] light:shadow-[0_10px_28px_rgba(15,23,42,0.14)]">
+              <span className="w-7 h-7 rounded-full bg-tertiary/15 text-tertiary flex items-center justify-center shrink-0">
+                <span className="material-symbols-outlined text-[18px]">check_circle</span>
               </span>
-              <div className="flex flex-col">
-                <span className="font-headline-sm text-[13px] text-on-surface">{toastMessage?.title}</span>
-                <span className="font-body-sm text-[11px] text-on-surface-variant">{toastMessage?.desc}</span>
+              <div className="flex flex-col min-w-0">
+                <span className="font-label-md text-[13px] font-semibold text-on-surface truncate">
+                  {toastMessage?.title}
+                </span>
+                {toastMessage?.desc && (
+                  <span className="font-body-sm text-[11px] text-on-surface-variant truncate">
+                    {toastMessage.desc}
+                  </span>
+                )}
               </div>
             </div>
-            <span className="font-label-sm text-secondary font-semibold cursor-pointer" onClick={() => navigate('/cart')}>VIEW CART</span>
           </div>
 
         </div>

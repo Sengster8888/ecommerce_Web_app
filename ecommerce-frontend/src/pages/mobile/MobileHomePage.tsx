@@ -1,13 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useCategories, usePopularProducts, useDiscountedProducts, useProducts } from '../../features/products/hooks/useProducts';
-import { fetchCart, addToCartApi } from '../../features/cart/api/cart.api';
+import { useCart } from '../../features/cart/hooks/useCart';
 import { parsePrice } from '../../utils/price.utils';
 import { ToastNotification } from '../../components/storefront/ToastNotification';
 import { useAuth } from '../../features/auth/hooks/useAuth';
 import type { Product } from '../../features/products/types/product.types';
 import { MobileBottomNav } from '../../components/layout/MobileBottomNav';
 import { MobileAppBar } from '../../components/layout/MobileAppBar';
+import { ThemeToggleButton } from '../../components/common/ThemeToggleButton';
+import { StoreLogo } from '../../components/common/StoreLogo';
 import { useWishlist } from '../../features/wishlist/context/WishlistContext';
 
 export const MobileHomePage: React.FC = () => {
@@ -17,9 +19,9 @@ export const MobileHomePage: React.FC = () => {
   const { products: popularProducts, loading: loadingPopular } = usePopularProducts(10);
   const { products: discountedProducts, loading: loadingDiscounted } = useDiscountedProducts(10);
   const { products, loading: loadingProducts, total: totalProducts, setParams } = useProducts({ page: 1, limit: 6 });
-  const { user } = useAuth();
+  const { user, isAuthenticated } = useAuth();
+  const { addToCart } = useCart();
 
-  const [, setCartCount] = useState(0);
   const [searchQuery, setSearchQuery] = useState('');
   const [isSearchVisible, setIsSearchVisible] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
@@ -36,24 +38,17 @@ export const MobileHomePage: React.FC = () => {
     }, 2800);
   };
 
-  const loadCart = async () => {
-    try {
-      const cart = await fetchCart();
-      if (cart && cart.items) {
-        setCartCount(cart.items.reduce((acc: number, item: any) => acc + item.quantity, 0));
-      }
-    } catch (err) {}
-  };
-
-  useEffect(() => {
-    loadCart();
-  }, []);
-
   const handleAddToCart = async (product: Product, quantity: number = 1) => {
-    setCartCount((prev) => prev + quantity);
-    await addToCartApi({ productId: product.id, quantity });
-    await loadCart();
-    showToast(`${product.name} added to bag!`);
+    if (!isAuthenticated) {
+      navigate('/login');
+      return;
+    }
+    try {
+      await addToCart({ productId: product.id, quantity }, product);
+      showToast(`${product.name} added to bag!`);
+    } catch (err: any) {
+      showToast(err?.response?.data?.message || 'Could not add item to bag.');
+    }
   };
 
   const [countdown, setCountdown] = useState({ hours: '00', minutes: '00', seconds: '00' });
@@ -144,14 +139,11 @@ export const MobileHomePage: React.FC = () => {
         ) : (
           <>
             <div className="flex items-center gap-space-sm min-w-0 flex-1 cursor-pointer" onClick={() => { setSelectedCategory('all'); setSearchQuery(''); }}>
-              <img 
-                alt="Brand logo" 
-                className="h-24 w-auto object-contain flex-shrink-0 rounded-md" 
-                src="https://res.cloudinary.com/twnsqgoa/image/upload/v1790070307/Untitled_design.png" 
-              />
+              <StoreLogo className="h-24 w-auto object-contain flex-shrink-0 rounded-md" />
             </div>
             <div className="flex items-center gap-space-xs flex-shrink-0">
-              <button aria-label="Search catalog" className="min-w-[48px] min-h-[48px] w-12 h-12 flex items-center justify-center text-on-surface-variant hover:text-secondary active:scale-95 transition-all rounded-full" onClick={() => setIsSearchVisible(true)}>
+              <ThemeToggleButton variant="icon" size="sm" />
+              <button aria-label="Search catalog" className="min-w-[44px] min-h-[44px] w-11 h-11 flex items-center justify-center text-on-surface-variant hover:text-secondary active:scale-95 transition-all rounded-full" onClick={() => setIsSearchVisible(true)}>
                 <span className="material-symbols-outlined text-[24px]">search</span>
               </button>
               <div className="pl-space-2xs cursor-pointer flex items-center justify-center" onClick={() => navigate('/profile')}>

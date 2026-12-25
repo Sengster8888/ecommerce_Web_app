@@ -40,6 +40,11 @@ export const AdminDiscountsPage: React.FC = () => {
   const [activeTab, setActiveTab] = useState<'discounts' | 'promo-codes'>('discounts');
   const [discounts, setDiscounts] = useState<DiscountItem[]>([]);
   const [promoCodes, setPromoCodes] = useState<DiscountItem[]>([]);
+  const [allProducts, setAllProducts] = useState<Array<{ id: string; name: string; price?: number }>>([]);
+  const [allCategories, setAllCategories] = useState<Array<{ id: string; name: string }>>([]);
+  const [targetSearch, setTargetSearch] = useState<string>('');
+  const [selectedProductIds, setSelectedProductIds] = useState<string[]>([]);
+  const [selectedCategoryIds, setSelectedCategoryIds] = useState<string[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [searchQuery, setSearchQuery] = useState<string>('');
 
@@ -68,12 +73,35 @@ export const AdminDiscountsPage: React.FC = () => {
   const fetchData = async () => {
     try {
       setIsLoading(true);
-      const [discountsRes, promoCodesRes] = await Promise.all([
+      const [discountsRes, promoCodesRes, productsRes, categoriesRes] = await Promise.all([
         apiClient.get(ENDPOINTS.ADMIN.DISCOUNTS),
         apiClient.get(ENDPOINTS.ADMIN.PROMO_CODES),
+        apiClient.get(ENDPOINTS.ADMIN.PRODUCTS).catch(() => ({ data: [] })),
+        apiClient.get(ENDPOINTS.ADMIN.CATEGORIES).catch(() => ({ data: [] })),
       ]);
       setDiscounts(Array.isArray(discountsRes.data) ? discountsRes.data : []);
       setPromoCodes(Array.isArray(promoCodesRes.data) ? promoCodesRes.data : []);
+
+      const prodList = Array.isArray(productsRes.data)
+        ? productsRes.data
+        : productsRes.data?.data || productsRes.data?.products || [];
+      setAllProducts(
+        prodList.map((p: any) => ({
+          id: String(p.id),
+          name: p.name,
+          price: p.price !== undefined ? Number(p.price) : undefined,
+        })),
+      );
+
+      const catList = Array.isArray(categoriesRes.data)
+        ? categoriesRes.data
+        : categoriesRes.data?.data || categoriesRes.data?.categories || [];
+      setAllCategories(
+        catList.map((c: any) => ({
+          id: String(c.id),
+          name: c.name,
+        })),
+      );
     } catch (err) {
       console.error('Failed to load discounts data', err);
     } finally {
@@ -103,6 +131,9 @@ export const AdminDiscountsPage: React.FC = () => {
       usageLimitPerUser: '1',
       isActive: true,
     });
+    setSelectedProductIds([]);
+    setSelectedCategoryIds([]);
+    setTargetSearch('');
     setIsModalOpen(true);
   };
 
@@ -123,6 +154,9 @@ export const AdminDiscountsPage: React.FC = () => {
       usageLimitPerUser: item.usageLimitPerUser !== undefined && item.usageLimitPerUser !== null ? String(item.usageLimitPerUser) : '1',
       isActive: item.isActive,
     });
+    setSelectedProductIds(item.discountProducts?.map((dp) => String(dp.productId)) || []);
+    setSelectedCategoryIds(item.discountCategories?.map((dc) => String(dc.categoryId)) || []);
+    setTargetSearch('');
     setIsModalOpen(true);
   };
 
@@ -181,6 +215,22 @@ export const AdminDiscountsPage: React.FC = () => {
         payload.code = formData.code.trim().toUpperCase();
       }
 
+      if (formData.scope === 'SPECIFIC_PRODUCTS') {
+        if (selectedProductIds.length === 0) {
+          alert('Please select at least one product for this discount.');
+          setIsSaving(false);
+          return;
+        }
+        payload.productIds = selectedProductIds;
+      } else if (formData.scope === 'CATEGORY') {
+        if (selectedCategoryIds.length === 0) {
+          alert('Please select at least one category for this discount.');
+          setIsSaving(false);
+          return;
+        }
+        payload.categoryIds = selectedCategoryIds;
+      }
+
       if (editingId) {
         if (isPromoTarget && activeTab === 'promo-codes') {
           await apiClient.patch(ENDPOINTS.ADMIN.PROMO_CODE_DETAIL(editingId), payload);
@@ -220,7 +270,7 @@ export const AdminDiscountsPage: React.FC = () => {
       {/* Page Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
         <div>
-          <h1 style={{ margin: 0, fontSize: '1.75rem', fontWeight: 700, color: '#f8fafc', letterSpacing: '-0.02em' }}>
+          <h1 style={{ margin: 0, fontSize: '1.75rem', fontWeight: 700, color: 'var(--admin-text)', letterSpacing: '-0.02em' }}>
             Discounts & Promo Codes
           </h1>
           <p style={{ margin: '0.25rem 0 0', color: 'var(--admin-text-muted)', fontSize: '0.9rem' }}>
@@ -281,8 +331,8 @@ export const AdminDiscountsPage: React.FC = () => {
             <Percent size={17} />
             Automatic / Store Discounts
             <span style={{
-              background: activeTab === 'discounts' ? 'var(--admin-primary)' : 'rgba(255, 255, 255, 0.1)',
-              color: '#fff',
+              background: activeTab === 'discounts' ? 'var(--admin-primary)' : 'var(--admin-surface-active)',
+              color: activeTab === 'discounts' ? '#fff' : 'var(--admin-text)',
               fontSize: '0.75rem',
               padding: '0.1rem 0.5rem',
               borderRadius: '999px',
@@ -311,8 +361,8 @@ export const AdminDiscountsPage: React.FC = () => {
             <Tag size={17} />
             Coupon & Promo Codes
             <span style={{
-              background: activeTab === 'promo-codes' ? 'var(--admin-primary)' : 'rgba(255, 255, 255, 0.1)',
-              color: '#fff',
+              background: activeTab === 'promo-codes' ? 'var(--admin-primary)' : 'var(--admin-surface-active)',
+              color: activeTab === 'promo-codes' ? '#fff' : 'var(--admin-text)',
               fontSize: '0.75rem',
               padding: '0.1rem 0.5rem',
               borderRadius: '999px',
@@ -336,7 +386,7 @@ export const AdminDiscountsPage: React.FC = () => {
               backgroundColor: 'var(--admin-surface)',
               border: '1px solid var(--admin-border)',
               borderRadius: '8px',
-              color: '#fff',
+              color: 'var(--admin-text)',
               fontSize: '0.85rem',
               outline: 'none',
             }}
@@ -383,7 +433,7 @@ export const AdminDiscountsPage: React.FC = () => {
                     <tr key={item.id}>
                       <td>
                         <div style={{ display: 'flex', flexDirection: 'column' }}>
-                          <strong style={{ color: '#fff', fontSize: '0.92rem' }}>{item.name}</strong>
+                          <strong style={{ color: 'var(--admin-text)', fontSize: '0.92rem' }}>{item.name}</strong>
                           {item.description && (
                             <span style={{ color: 'var(--admin-text-muted)', fontSize: '0.78rem', marginTop: '0.15rem' }}>
                               {item.description}
@@ -393,7 +443,7 @@ export const AdminDiscountsPage: React.FC = () => {
                       </td>
 
                       <td>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontWeight: 700, color: '#34d399', fontSize: '0.95rem' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', fontWeight: 700, color: '#10b981', fontSize: '0.95rem' }}>
                           {item.type === 'PERCENTAGE' ? (
                             <>
                               <Percent size={15} />
@@ -419,9 +469,9 @@ export const AdminDiscountsPage: React.FC = () => {
                           borderRadius: '6px',
                           fontSize: '0.75rem',
                           fontWeight: 600,
-                          background: 'rgba(99, 102, 241, 0.1)',
-                          color: '#a5b4fc',
-                          border: '1px solid rgba(99, 102, 241, 0.2)',
+                          background: 'rgba(99, 102, 241, 0.12)',
+                          color: 'var(--admin-primary)',
+                          border: '1px solid rgba(99, 102, 241, 0.25)',
                         }}>
                           {item.scope.replace('_', ' ')}
                         </span>
@@ -437,7 +487,7 @@ export const AdminDiscountsPage: React.FC = () => {
                               fontFamily: 'monospace',
                               fontWeight: 700,
                               background: 'rgba(245, 158, 11, 0.12)',
-                              color: '#fbbf24',
+                              color: '#d97706',
                               border: '1px dashed rgba(245, 158, 11, 0.4)',
                               padding: '0.25rem 0.65rem',
                               borderRadius: '6px',
@@ -453,7 +503,7 @@ export const AdminDiscountsPage: React.FC = () => {
                       )}
 
                       <td>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem', fontSize: '0.8rem', color: '#cbd5e1' }}>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '0.15rem', fontSize: '0.8rem', color: 'var(--admin-text)' }}>
                           <span style={{ display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
                             <Calendar size={12} style={{ color: 'var(--admin-text-muted)' }} />
                             {startDateFormatted} – {endDateFormatted}
@@ -465,7 +515,7 @@ export const AdminDiscountsPage: React.FC = () => {
                       </td>
 
                       <td>
-                        <div style={{ fontSize: '0.85rem', color: '#e2e8f0' }}>
+                        <div style={{ fontSize: '0.85rem', color: 'var(--admin-text)' }}>
                           <strong>{item.usageCount}</strong>
                           <span style={{ color: 'var(--admin-text-muted)' }}> / {item.usageLimit ?? '∞'}</span>
                         </div>
@@ -480,7 +530,7 @@ export const AdminDiscountsPage: React.FC = () => {
                             padding: '0.2rem 0.55rem',
                             borderRadius: '999px',
                             background: 'rgba(16, 185, 129, 0.12)',
-                            color: '#34d399',
+                            color: '#10b981',
                             border: '1px solid rgba(16, 185, 129, 0.25)',
                             fontSize: '0.75rem',
                             fontWeight: 600,
@@ -495,7 +545,7 @@ export const AdminDiscountsPage: React.FC = () => {
                             padding: '0.2rem 0.55rem',
                             borderRadius: '999px',
                             background: 'rgba(239, 68, 68, 0.12)',
-                            color: '#f87171',
+                            color: '#ef4444',
                             border: '1px solid rgba(239, 68, 68, 0.25)',
                             fontSize: '0.75rem',
                             fontWeight: 600,
@@ -512,7 +562,7 @@ export const AdminDiscountsPage: React.FC = () => {
                             style={{
                               padding: '0.35rem 0.65rem',
                               background: 'var(--admin-surface-hover)',
-                              color: '#fff',
+                              color: 'var(--admin-text)',
                               border: '1px solid var(--admin-border)',
                               borderRadius: '6px',
                               cursor: 'pointer',
@@ -530,7 +580,7 @@ export const AdminDiscountsPage: React.FC = () => {
                             style={{
                               padding: '0.35rem 0.65rem',
                               background: 'rgba(239, 68, 68, 0.15)',
-                              color: '#f87171',
+                              color: '#ef4444',
                               border: '1px solid rgba(239, 68, 68, 0.25)',
                               borderRadius: '6px',
                               cursor: 'pointer',
@@ -587,7 +637,7 @@ export const AdminDiscountsPage: React.FC = () => {
             }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
                 {formData.scope === 'PROMO_CODE' ? <Tag size={20} style={{ color: 'var(--admin-primary)' }} /> : <Percent size={20} style={{ color: 'var(--admin-primary)' }} />}
-                <h2 style={{ margin: 0, fontSize: '1.2rem', color: '#fff', fontWeight: 700 }}>
+                <h2 style={{ margin: 0, fontSize: '1.2rem', color: 'var(--admin-text)', fontWeight: 700 }}>
                   {editingId ? 'Edit Discount / Promo' : 'Create Discount / Promo'}
                 </h2>
               </div>
@@ -616,7 +666,7 @@ export const AdminDiscountsPage: React.FC = () => {
                     borderRadius: '8px',
                     backgroundColor: 'var(--admin-bg)',
                     border: '1px solid var(--admin-border)',
-                    color: '#fff',
+                    color: 'var(--admin-text)',
                     fontSize: '0.875rem',
                     outline: 'none',
                   }}
@@ -638,7 +688,7 @@ export const AdminDiscountsPage: React.FC = () => {
                     borderRadius: '8px',
                     backgroundColor: 'var(--admin-bg)',
                     border: '1px solid var(--admin-border)',
-                    color: '#fff',
+                    color: 'var(--admin-text)',
                     fontSize: '0.875rem',
                     outline: 'none',
                   }}
@@ -659,7 +709,7 @@ export const AdminDiscountsPage: React.FC = () => {
                       borderRadius: '8px',
                       backgroundColor: 'var(--admin-bg)',
                       border: '1px solid var(--admin-border)',
-                      color: '#fff',
+                      color: 'var(--admin-text)',
                       fontSize: '0.875rem',
                       outline: 'none',
                     }}
@@ -682,16 +732,132 @@ export const AdminDiscountsPage: React.FC = () => {
                       borderRadius: '8px',
                       backgroundColor: 'var(--admin-bg)',
                       border: '1px solid var(--admin-border)',
-                      color: '#fff',
+                      color: 'var(--admin-text)',
                       fontSize: '0.875rem',
                       outline: 'none',
                     }}
                   >
                     <option value="ALL_PRODUCTS">All Products (Automatic)</option>
+                    <option value="SPECIFIC_PRODUCTS">Specific Products</option>
+                    <option value="CATEGORY">Specific Categories</option>
                     <option value="PROMO_CODE">Promo / Coupon Code</option>
                   </select>
                 </div>
               </div>
+
+              {(formData.scope === 'SPECIFIC_PRODUCTS' || formData.scope === 'CATEGORY') && (
+                <div style={{
+                  padding: '0.85rem',
+                  borderRadius: '10px',
+                  backgroundColor: 'var(--admin-bg)',
+                  border: '1px solid var(--admin-border)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '0.6rem',
+                }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+                    <label style={{ color: 'var(--admin-text)', fontSize: '0.85rem', fontWeight: 600 }}>
+                      {formData.scope === 'SPECIFIC_PRODUCTS'
+                        ? `Select Target Products (${selectedProductIds.length} selected) *`
+                        : `Select Target Categories (${selectedCategoryIds.length} selected) *`}
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="Filter list..."
+                      value={targetSearch}
+                      onChange={(e) => setTargetSearch(e.target.value)}
+                      style={{
+                        padding: '0.35rem 0.6rem',
+                        borderRadius: '6px',
+                        backgroundColor: 'var(--admin-surface)',
+                        border: '1px solid var(--admin-border)',
+                        color: 'var(--admin-text)',
+                        fontSize: '0.78rem',
+                        outline: 'none',
+                      }}
+                    />
+                  </div>
+                  <div style={{
+                    maxHeight: '160px',
+                    overflowY: 'auto',
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fill, minmax(190px, 1fr))',
+                    gap: '0.45rem',
+                  }}>
+                    {formData.scope === 'SPECIFIC_PRODUCTS'
+                      ? allProducts
+                          .filter((p) => p.name.toLowerCase().includes(targetSearch.toLowerCase()))
+                          .map((p) => {
+                            const checked = selectedProductIds.includes(p.id);
+                            return (
+                              <label
+                                key={p.id}
+                                style={{
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  gap: '0.5rem',
+                                  padding: '0.4rem 0.55rem',
+                                  borderRadius: '6px',
+                                  backgroundColor: checked ? 'rgba(99, 102, 241, 0.16)' : 'var(--admin-surface)',
+                                  border: checked ? '1px solid rgba(99, 102, 241, 0.45)' : '1px solid var(--admin-border)',
+                                  cursor: 'pointer',
+                                  fontSize: '0.8rem',
+                                  color: 'var(--admin-text)',
+                                }}
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={() =>
+                                    setSelectedProductIds((prev) =>
+                                      checked ? prev.filter((id) => id !== p.id) : [...prev, p.id],
+                                    )
+                                  }
+                                />
+                                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                  {p.name}
+                                </span>
+                              </label>
+                            );
+                          })
+                      : allCategories
+                          .filter((c) => c.name.toLowerCase().includes(targetSearch.toLowerCase()))
+                          .map((c) => {
+                            const checked = selectedCategoryIds.includes(c.id);
+                            return (
+                              <label
+                                key={c.id}
+                                style={{
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  gap: '0.5rem',
+                                  padding: '0.4rem 0.55rem',
+                                  borderRadius: '6px',
+                                  backgroundColor: checked ? 'rgba(99, 102, 241, 0.16)' : 'var(--admin-surface)',
+                                  border: checked ? '1px solid rgba(99, 102, 241, 0.45)' : '1px solid var(--admin-border)',
+                                  cursor: 'pointer',
+                                  fontSize: '0.8rem',
+                                  color: 'var(--admin-text)',
+                                }}
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={() =>
+                                    setSelectedCategoryIds((prev) =>
+                                      checked ? prev.filter((id) => id !== c.id) : [...prev, c.id],
+                                    )
+                                  }
+                                />
+                                <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                  {c.name}
+                                </span>
+                              </label>
+                            );
+                          })}
+                  </div>
+                </div>
+              )}
 
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
                 <div>
@@ -711,7 +877,7 @@ export const AdminDiscountsPage: React.FC = () => {
                       borderRadius: '8px',
                       backgroundColor: 'var(--admin-bg)',
                       border: '1px solid var(--admin-border)',
-                      color: '#fff',
+                      color: 'var(--admin-text)',
                       fontSize: '0.875rem',
                       outline: 'none',
                     }}
@@ -761,7 +927,7 @@ export const AdminDiscountsPage: React.FC = () => {
                       borderRadius: '8px',
                       backgroundColor: 'var(--admin-bg)',
                       border: '1px solid var(--admin-border)',
-                      color: '#fff',
+                      color: 'var(--admin-text)',
                       fontSize: '0.875rem',
                       outline: 'none',
                     }}
@@ -784,7 +950,7 @@ export const AdminDiscountsPage: React.FC = () => {
                       borderRadius: '8px',
                       backgroundColor: 'var(--admin-bg)',
                       border: '1px solid var(--admin-border)',
-                      color: '#fff',
+                      color: 'var(--admin-text)',
                       fontSize: '0.875rem',
                       outline: 'none',
                     }}
@@ -808,7 +974,7 @@ export const AdminDiscountsPage: React.FC = () => {
                       borderRadius: '8px',
                       backgroundColor: 'var(--admin-bg)',
                       border: '1px solid var(--admin-border)',
-                      color: '#fff',
+                      color: 'var(--admin-text)',
                       fontSize: '0.875rem',
                       outline: 'none',
                     }}
@@ -830,7 +996,7 @@ export const AdminDiscountsPage: React.FC = () => {
                       borderRadius: '8px',
                       backgroundColor: 'var(--admin-bg)',
                       border: '1px solid var(--admin-border)',
-                      color: '#fff',
+                      color: 'var(--admin-text)',
                       fontSize: '0.875rem',
                       outline: 'none',
                     }}
@@ -855,7 +1021,7 @@ export const AdminDiscountsPage: React.FC = () => {
                       borderRadius: '8px',
                       backgroundColor: 'var(--admin-bg)',
                       border: '1px solid var(--admin-border)',
-                      color: '#fff',
+                      color: 'var(--admin-text)',
                       fontSize: '0.875rem',
                       outline: 'none',
                     }}
@@ -878,7 +1044,7 @@ export const AdminDiscountsPage: React.FC = () => {
                       borderRadius: '8px',
                       backgroundColor: 'var(--admin-bg)',
                       border: '1px solid var(--admin-border)',
-                      color: '#fff',
+                      color: 'var(--admin-text)',
                       fontSize: '0.875rem',
                       outline: 'none',
                     }}
@@ -894,7 +1060,7 @@ export const AdminDiscountsPage: React.FC = () => {
                   onChange={(e) => setFormData({ ...formData, isActive: e.target.checked })}
                   style={{ width: '18px', height: '18px', accentColor: 'var(--admin-primary)', cursor: 'pointer' }}
                 />
-                <label htmlFor="isActive" style={{ color: '#e2e8f0', fontSize: '0.875rem', cursor: 'pointer' }}>
+                <label htmlFor="isActive" style={{ color: 'var(--admin-text)', fontSize: '0.875rem', cursor: 'pointer' }}>
                   Enable this discount rule immediately
                 </label>
               </div>

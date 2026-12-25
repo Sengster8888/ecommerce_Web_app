@@ -7,7 +7,7 @@ import { fetchWishlist } from '../features/wishlist/api/wishlist.api';
 import type { Product } from '../features/products/types/product.types';
 import { ToastNotification } from '../components/storefront/ToastNotification';
 import { useAuth } from '../features/auth/hooks/useAuth';
-import { fetchCart, addToCartApi } from '../features/cart/api/cart.api';
+import { useCart } from '../features/cart/hooks/useCart';
 import { MobileAppBar } from '../components/layout/MobileAppBar';
 import { useIsMobile } from '../hooks/useIsMobile';
 
@@ -15,12 +15,12 @@ export const WishlistPage: React.FC = () => {
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
   const { user } = useAuth();
+  const { addToCart } = useCart();
   const navigate = useNavigate();
   const isMobile = useIsMobile();
   
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [isToastVisible, setIsToastVisible] = useState(false);
-  const [, setCartCount] = useState(0);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -28,15 +28,6 @@ export const WishlistPage: React.FC = () => {
     setTimeout(() => {
       setIsToastVisible(false);
     }, 2800);
-  };
-
-  const loadCart = async () => {
-    try {
-      const cart = await fetchCart();
-      if (cart && cart.items) {
-        setCartCount(cart.items.reduce((acc: number, item: any) => acc + item.quantity, 0));
-      }
-    } catch (err) {}
   };
 
   useEffect(() => {
@@ -57,14 +48,15 @@ export const WishlistPage: React.FC = () => {
     };
     
     loadFavorites();
-    loadCart();
   }, [user, navigate]);
 
   const handleAddToCart = async (product: Product, quantity: number = 1) => {
-    setCartCount((prev) => prev + quantity);
-    await addToCartApi({ productId: product.id, quantity });
-    await loadCart();
-    showToast(`${product.name.split(' ')[0]} added to cart!`);
+    try {
+      await addToCart({ productId: product.id, quantity }, product);
+      showToast(`${product.name.split(' ')[0]} added to cart!`);
+    } catch (err: any) {
+      showToast(err?.response?.data?.message || 'Could not add item to cart.');
+    }
   };
 
   const MobileView = () => (

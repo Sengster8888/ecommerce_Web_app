@@ -9,11 +9,7 @@ import {
   DollarSign, 
   Eye, 
   X, 
-  QrCode, 
-  Hash, 
-  User, 
-  Calendar,
-  Layers
+  QrCode
 } from 'lucide-react';
 import { apiClient } from '../../api/axios';
 import { ENDPOINTS } from '../../api/endpoints';
@@ -58,7 +54,8 @@ export const AdminPaymentsPage: React.FC = () => {
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [methodFilter, setMethodFilter] = useState<'ALL' | 'KHQR' | 'COD'>('ALL');
-  const [statusFilter, setStatusFilter] = useState<'ALL' | 'PAID' | 'PENDING' | 'FAILED'>('ALL');
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'PAID' | 'PENDING' | 'FAILED' | 'REFUNDED'>('ALL');
+  const [isMutatingId, setIsMutatingId] = useState<string | null>(null);
 
   // Details modal
   const [selectedPaymentId, setSelectedPaymentId] = useState<string | null>(null);
@@ -92,6 +89,46 @@ export const AdminPaymentsPage: React.FC = () => {
       alert('Could not load transaction details.');
     } finally {
       setIsDetailsLoading(false);
+    }
+  };
+
+  const handleCaptureCod = async (payment: PaymentItem) => {
+    if (!window.confirm(`Mark COD payment #${payment.id} ($${payment.amount.toFixed(2)}) as PAID?`)) {
+      return;
+    }
+    try {
+      setIsMutatingId(payment.id);
+      await apiClient.patch(ENDPOINTS.ADMIN.PAYMENT_CAPTURE(payment.id));
+      await fetchPayments();
+      if (selectedPaymentId === payment.id) {
+        await openPaymentDetails(payment.id);
+      }
+    } catch (err: any) {
+      alert(err.response?.data?.message || 'Failed to capture COD payment.');
+    } finally {
+      setIsMutatingId(null);
+    }
+  };
+
+  const handleRefundPayment = async (payment: PaymentItem) => {
+    const reason = window.prompt(
+      `Enter refund reason for payment #${payment.id} ($${payment.amount.toFixed(2)}) (optional):`,
+      '',
+    );
+    if (reason === null) return;
+    try {
+      setIsMutatingId(payment.id);
+      await apiClient.patch(ENDPOINTS.ADMIN.PAYMENT_REFUND(payment.id), {
+        reason: reason.trim() || undefined,
+      });
+      await fetchPayments();
+      if (selectedPaymentId === payment.id) {
+        await openPaymentDetails(payment.id);
+      }
+    } catch (err: any) {
+      alert(err.response?.data?.message || 'Failed to refund payment.');
+    } finally {
+      setIsMutatingId(null);
     }
   };
 
@@ -129,7 +166,7 @@ export const AdminPaymentsPage: React.FC = () => {
       {/* Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
         <div>
-          <h1 style={{ margin: 0, fontSize: '1.75rem', fontWeight: 700, color: '#f8fafc', letterSpacing: '-0.02em' }}>
+          <h1 style={{ margin: 0, fontSize: '1.75rem', fontWeight: 700, color: 'var(--admin-text)', letterSpacing: '-0.02em' }}>
             Payments & Transactions
           </h1>
           <p style={{ margin: '0.25rem 0 0', color: 'var(--admin-text-muted)', fontSize: '0.9rem' }}>
@@ -145,10 +182,10 @@ export const AdminPaymentsPage: React.FC = () => {
             alignItems: 'center',
             gap: '0.5rem',
             padding: '0.65rem 1.15rem',
-            background: 'rgba(255, 255, 255, 0.05)',
+            background: 'var(--admin-surface)',
             border: '1px solid var(--admin-border)',
             borderRadius: '8px',
-            color: '#f8fafc',
+            color: 'var(--admin-text)',
             cursor: 'pointer',
             fontSize: '0.875rem',
             fontWeight: 500,
@@ -193,7 +230,7 @@ export const AdminPaymentsPage: React.FC = () => {
               <QrCode size={18} />
             </div>
           </div>
-          <div style={{ fontSize: '1.75rem', fontWeight: 700, marginTop: '0.75rem', color: '#a5b4fc' }}>
+          <div style={{ fontSize: '1.75rem', fontWeight: 700, marginTop: '0.75rem', color: 'var(--admin-primary)' }}>
             {payments.filter(p => p.method.toLowerCase() === 'khqr').length}
           </div>
         </div>
@@ -201,11 +238,11 @@ export const AdminPaymentsPage: React.FC = () => {
         <div className="admin-card" style={{ padding: '1.25rem', background: 'var(--admin-card-bg)', border: '1px solid var(--admin-border)', borderRadius: '12px' }}>
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <span style={{ fontSize: '0.85rem', color: 'var(--admin-text-muted)', fontWeight: 500 }}>Total Settlements</span>
-            <div style={{ padding: '0.4rem', borderRadius: '8px', background: 'rgba(255, 255, 255, 0.05)', color: '#fff' }}>
+            <div style={{ padding: '0.4rem', borderRadius: '8px', background: 'var(--admin-surface-hover)', color: 'var(--admin-text)' }}>
               <CreditCard size={18} />
             </div>
           </div>
-          <div style={{ fontSize: '1.75rem', fontWeight: 700, marginTop: '0.75rem', color: '#fff' }}>
+          <div style={{ fontSize: '1.75rem', fontWeight: 700, marginTop: '0.75rem', color: 'var(--admin-text)' }}>
             {payments.length}
           </div>
         </div>
@@ -236,7 +273,7 @@ export const AdminPaymentsPage: React.FC = () => {
               backgroundColor: 'var(--admin-bg)',
               border: '1px solid var(--admin-border)',
               borderRadius: '8px',
-              color: '#fff',
+              color: 'var(--admin-text)',
               fontSize: '0.875rem',
               outline: 'none',
             }}
@@ -269,7 +306,7 @@ export const AdminPaymentsPage: React.FC = () => {
 
           {/* Status Filter */}
           <div style={{ display: 'flex', backgroundColor: 'var(--admin-bg)', borderRadius: '8px', padding: '2px', border: '1px solid var(--admin-border)' }}>
-            {(['ALL', 'PAID', 'PENDING', 'FAILED'] as const).map((status) => (
+            {(['ALL', 'PAID', 'PENDING', 'FAILED', 'REFUNDED'] as const).map((status) => (
               <button
                 key={status}
                 onClick={() => setStatusFilter(status)}
@@ -330,7 +367,7 @@ export const AdminPaymentsPage: React.FC = () => {
                   return (
                     <tr key={p.id}>
                       <td>
-                        <span style={{ fontFamily: 'monospace', fontWeight: 600, color: '#e2e8f0', fontSize: '0.85rem' }}>
+                        <span style={{ fontFamily: 'monospace', fontWeight: 600, color: 'var(--admin-text)', fontSize: '0.85rem' }}>
                           #{p.id}
                         </span>
                       </td>
@@ -340,7 +377,7 @@ export const AdminPaymentsPage: React.FC = () => {
                           padding: '0.2rem 0.5rem',
                           borderRadius: '6px',
                           background: 'rgba(99, 102, 241, 0.12)',
-                          color: '#a5b4fc',
+                          color: 'var(--admin-primary)',
                           fontSize: '0.8rem',
                           fontFamily: 'monospace',
                           fontWeight: 600,
@@ -352,7 +389,7 @@ export const AdminPaymentsPage: React.FC = () => {
 
                       <td>
                         <div style={{ display: 'flex', flexDirection: 'column' }}>
-                          <span style={{ color: '#fff', fontSize: '0.9rem', fontWeight: 500 }}>
+                          <span style={{ color: 'var(--admin-text)', fontSize: '0.9rem', fontWeight: 500 }}>
                             {p.order?.user?.name || 'Customer'}
                           </span>
                           <span style={{ color: 'var(--admin-text-muted)', fontSize: '0.78rem' }}>
@@ -372,7 +409,7 @@ export const AdminPaymentsPage: React.FC = () => {
                           fontWeight: 600,
                           textTransform: 'uppercase',
                           background: p.method.toLowerCase() === 'khqr' ? 'rgba(239, 68, 68, 0.12)' : 'rgba(16, 185, 129, 0.12)',
-                          color: p.method.toLowerCase() === 'khqr' ? '#f87171' : '#34d399',
+                          color: p.method.toLowerCase() === 'khqr' ? '#ef4444' : '#10b981',
                           border: p.method.toLowerCase() === 'khqr' ? '1px solid rgba(239, 68, 68, 0.25)' : '1px solid rgba(16, 185, 129, 0.25)',
                         }}>
                           {p.method.toLowerCase() === 'khqr' ? <QrCode size={13} /> : <DollarSign size={13} />}
@@ -381,7 +418,7 @@ export const AdminPaymentsPage: React.FC = () => {
                       </td>
 
                       <td>
-                        <strong style={{ color: isPaid ? '#10b981' : '#f8fafc', fontSize: '0.95rem' }}>
+                        <strong style={{ color: isPaid ? '#10b981' : 'var(--admin-text)', fontSize: '0.95rem' }}>
                           ${p.amount.toFixed(2)}
                         </strong>
                       </td>
@@ -447,24 +484,62 @@ export const AdminPaymentsPage: React.FC = () => {
                       </td>
 
                       <td style={{ textAlign: 'right' }}>
-                        <button
-                          onClick={() => openPaymentDetails(p.id)}
-                          style={{
-                            padding: '0.4rem 0.75rem',
-                            background: 'rgba(99, 102, 241, 0.15)',
-                            color: '#a5b4fc',
-                            border: '1px solid rgba(99, 102, 241, 0.3)',
-                            borderRadius: '6px',
-                            cursor: 'pointer',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '0.35rem',
-                            fontSize: '0.8rem',
-                            fontWeight: 600,
-                          }}
-                        >
-                          <Eye size={13} /> View
-                        </button>
+                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+                          {p.status === 'PENDING' && p.method.toLowerCase() === 'cod' && (
+                            <button
+                              onClick={() => handleCaptureCod(p)}
+                              disabled={isMutatingId === p.id}
+                              style={{
+                                padding: '0.4rem 0.7rem',
+                                background: 'rgba(16, 185, 129, 0.15)',
+                                color: '#10b981',
+                                border: '1px solid rgba(16, 185, 129, 0.35)',
+                                borderRadius: '6px',
+                                cursor: 'pointer',
+                                fontSize: '0.78rem',
+                                fontWeight: 600,
+                              }}
+                            >
+                              {isMutatingId === p.id ? '...' : 'Mark Paid'}
+                            </button>
+                          )}
+                          {p.status === 'PAID' && (
+                            <button
+                              onClick={() => handleRefundPayment(p)}
+                              disabled={isMutatingId === p.id}
+                              style={{
+                                padding: '0.4rem 0.7rem',
+                                background: 'rgba(239, 68, 68, 0.12)',
+                                color: '#ef4444',
+                                border: '1px solid rgba(239, 68, 68, 0.3)',
+                                borderRadius: '6px',
+                                cursor: 'pointer',
+                                fontSize: '0.78rem',
+                                fontWeight: 600,
+                              }}
+                            >
+                              {isMutatingId === p.id ? '...' : 'Refund'}
+                            </button>
+                          )}
+                          <button
+                            onClick={() => openPaymentDetails(p.id)}
+                            style={{
+                              padding: '0.4rem 0.75rem',
+                              background: 'rgba(99, 102, 241, 0.14)',
+                              color: 'var(--admin-primary)',
+                              border: '1px solid rgba(99, 102, 241, 0.3)',
+                              borderRadius: '6px',
+                              cursor: 'pointer',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '0.35rem',
+                              fontSize: '0.8rem',
+                              fontWeight: 600,
+                            }}
+                          >
+                            <Eye size={13} /> View
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   );
@@ -509,7 +584,7 @@ export const AdminPaymentsPage: React.FC = () => {
             }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
                 <CreditCard size={20} style={{ color: 'var(--admin-primary)' }} />
-                <h2 style={{ margin: 0, fontSize: '1.25rem', color: '#fff', fontWeight: 700 }}>
+                <h2 style={{ margin: 0, fontSize: '1.25rem', color: 'var(--admin-text)', fontWeight: 700 }}>
                   Payment Transaction #{selectedPaymentId}
                 </h2>
               </div>
@@ -575,7 +650,7 @@ export const AdminPaymentsPage: React.FC = () => {
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem', fontSize: '0.85rem' }}>
                     <div style={{ padding: '1rem', background: 'var(--admin-bg)', borderRadius: '8px', border: '1px solid var(--admin-border)' }}>
                       <span style={{ color: 'var(--admin-text-muted)', display: 'block', marginBottom: '0.25rem' }}>Associated Order</span>
-                      <strong style={{ color: '#fff', fontSize: '0.95rem' }}>#{paymentDetails.orderId}</strong>
+                      <strong style={{ color: 'var(--admin-text)', fontSize: '0.95rem' }}>#{paymentDetails.orderId}</strong>
                       <div style={{ color: 'var(--admin-text-muted)', fontSize: '0.78rem', marginTop: '0.2rem' }}>
                         Order Status: {paymentDetails.order?.status}
                       </div>
@@ -583,7 +658,7 @@ export const AdminPaymentsPage: React.FC = () => {
 
                     <div style={{ padding: '1rem', background: 'var(--admin-bg)', borderRadius: '8px', border: '1px solid var(--admin-border)' }}>
                       <span style={{ color: 'var(--admin-text-muted)', display: 'block', marginBottom: '0.25rem' }}>Customer</span>
-                      <strong style={{ color: '#fff', fontSize: '0.95rem' }}>{paymentDetails.order?.user?.name || 'Guest'}</strong>
+                      <strong style={{ color: 'var(--admin-text)', fontSize: '0.95rem' }}>{paymentDetails.order?.user?.name || 'Guest'}</strong>
                       <div style={{ color: 'var(--admin-text-muted)', fontSize: '0.78rem', marginTop: '0.2rem' }}>
                         {paymentDetails.order?.user?.email || '—'}
                       </div>
@@ -592,7 +667,7 @@ export const AdminPaymentsPage: React.FC = () => {
                     {paymentDetails.providerReference && (
                       <div style={{ padding: '1rem', background: 'var(--admin-bg)', borderRadius: '8px', border: '1px solid var(--admin-border)' }}>
                         <span style={{ color: 'var(--admin-text-muted)', display: 'block', marginBottom: '0.25rem' }}>Bank / Provider Ref</span>
-                        <code style={{ color: '#fbbf24', fontSize: '0.85rem', wordBreak: 'break-all' }}>
+                        <code style={{ color: '#d97706', fontSize: '0.85rem', wordBreak: 'break-all' }}>
                           {paymentDetails.providerReference}
                         </code>
                       </div>
@@ -601,7 +676,7 @@ export const AdminPaymentsPage: React.FC = () => {
                     {paymentDetails.md5 && (
                       <div style={{ padding: '1rem', background: 'var(--admin-bg)', borderRadius: '8px', border: '1px solid var(--admin-border)' }}>
                         <span style={{ color: 'var(--admin-text-muted)', display: 'block', marginBottom: '0.25rem' }}>Bakong MD5 Hash</span>
-                        <code style={{ color: '#cbd5e1', fontSize: '0.78rem', wordBreak: 'break-all' }}>
+                        <code style={{ color: 'var(--admin-text)', fontSize: '0.78rem', wordBreak: 'break-all' }}>
                           {paymentDetails.md5}
                         </code>
                       </div>
@@ -609,13 +684,13 @@ export const AdminPaymentsPage: React.FC = () => {
 
                     <div style={{ padding: '1rem', background: 'var(--admin-bg)', borderRadius: '8px', border: '1px solid var(--admin-border)' }}>
                       <span style={{ color: 'var(--admin-text-muted)', display: 'block', marginBottom: '0.25rem' }}>Created Timestamp</span>
-                      <span style={{ color: '#cbd5e1' }}>{new Date(paymentDetails.createdAt).toLocaleString()}</span>
+                      <span style={{ color: 'var(--admin-text)' }}>{new Date(paymentDetails.createdAt).toLocaleString()}</span>
                     </div>
 
                     {paymentDetails.paidAt && (
                       <div style={{ padding: '1rem', background: 'var(--admin-bg)', borderRadius: '8px', border: '1px solid var(--admin-border)' }}>
                         <span style={{ color: 'var(--admin-text-muted)', display: 'block', marginBottom: '0.25rem' }}>Settled / Paid At</span>
-                        <span style={{ color: '#34d399' }}>{new Date(paymentDetails.paidAt).toLocaleString()}</span>
+                        <span style={{ color: '#10b981' }}>{new Date(paymentDetails.paidAt).toLocaleString()}</span>
                       </div>
                     )}
                   </div>
@@ -623,7 +698,7 @@ export const AdminPaymentsPage: React.FC = () => {
                   {/* Order Purchased Items Snapshot */}
                   {paymentDetails.order?.items && paymentDetails.order.items.length > 0 && (
                     <div>
-                      <h4 style={{ margin: '0 0 0.75rem', color: '#fff', fontSize: '0.95rem' }}>
+                      <h4 style={{ margin: '0 0 0.75rem', color: 'var(--admin-text)', fontSize: '0.95rem' }}>
                         Order Purchased Items ({paymentDetails.order.items.length})
                       </h4>
                       <div style={{ border: '1px solid var(--admin-border)', borderRadius: '8px', overflow: 'hidden' }}>
@@ -639,13 +714,13 @@ export const AdminPaymentsPage: React.FC = () => {
                           <tbody>
                             {paymentDetails.order.items.map((item) => (
                               <tr key={item.id} style={{ borderBottom: '1px solid var(--admin-border)' }}>
-                                <td style={{ padding: '0.6rem 0.85rem', color: '#fff' }}>
+                                <td style={{ padding: '0.6rem 0.85rem', color: 'var(--admin-text)' }}>
                                   {item.productNameSnapshot}
                                 </td>
                                 <td style={{ padding: '0.6rem 0.85rem', color: 'var(--admin-text-muted)' }}>
                                   ${item.unitPrice.toFixed(2)}
                                 </td>
-                                <td style={{ padding: '0.6rem 0.85rem', color: '#cbd5e1' }}>
+                                <td style={{ padding: '0.6rem 0.85rem', color: 'var(--admin-text)' }}>
                                   x{item.quantity}
                                 </td>
                                 <td style={{ padding: '0.6rem 0.85rem', textAlign: 'right', color: '#10b981', fontWeight: 600 }}>
@@ -667,7 +742,45 @@ export const AdminPaymentsPage: React.FC = () => {
               borderTop: '1px solid var(--admin-border)',
               display: 'flex',
               justifyContent: 'flex-end',
+              gap: '0.75rem',
+              flexWrap: 'wrap',
             }}>
+              {paymentDetails && paymentDetails.status === 'PENDING' && paymentDetails.method.toLowerCase() === 'cod' && (
+                <button
+                  onClick={() => handleCaptureCod(paymentDetails)}
+                  disabled={isMutatingId === paymentDetails.id}
+                  style={{
+                    padding: '0.6rem 1.15rem',
+                    borderRadius: '8px',
+                    background: '#10b981',
+                    color: '#fff',
+                    border: 'none',
+                    cursor: 'pointer',
+                    fontWeight: 600,
+                    fontSize: '0.875rem',
+                  }}
+                >
+                  Capture COD Payment
+                </button>
+              )}
+              {paymentDetails && paymentDetails.status === 'PAID' && (
+                <button
+                  onClick={() => handleRefundPayment(paymentDetails)}
+                  disabled={isMutatingId === paymentDetails.id}
+                  style={{
+                    padding: '0.6rem 1.15rem',
+                    borderRadius: '8px',
+                    background: '#ef4444',
+                    color: '#fff',
+                    border: 'none',
+                    cursor: 'pointer',
+                    fontWeight: 600,
+                    fontSize: '0.875rem',
+                  }}
+                >
+                  Issue Refund
+                </button>
+              )}
               <button
                 onClick={() => setSelectedPaymentId(null)}
                 style={{

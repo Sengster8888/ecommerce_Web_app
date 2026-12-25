@@ -26,6 +26,7 @@ export class CartsService {
                   where: { isPrimary: true }, // Include only primary thumbnail for lighter payload
                   take: 1,
                 },
+                variants: true,
               },
             },
           },
@@ -43,6 +44,7 @@ export class CartsService {
               product: {
                 include: {
                   images: { where: { isPrimary: true }, take: 1 },
+                  variants: true,
                 },
               },
             },

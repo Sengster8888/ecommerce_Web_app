@@ -9,7 +9,6 @@ export const MobileCheckoutPage: React.FC = () => {
   const navigate = useNavigate();
   const {
     cartItems,
-    cartLoading,
     addresses,
     selectedAddressId,
     setSelectedAddressId,
@@ -22,8 +21,10 @@ export const MobileCheckoutPage: React.FC = () => {
     promoError,
     subtotal,
     totalCount,
+    shippingFee,
+    isFreeShipping,
+    remainingForFreeShipping,
     finalTotalUsd,
-    finalTotalKhr,
     handleApplyPromo,
     handleRemovePromo,
     showNewAddressForm,
@@ -327,28 +328,32 @@ export const MobileCheckoutPage: React.FC = () => {
                 )}
                 <div className="flex justify-between items-center text-on-surface-variant font-body-md text-body-md">
                   <div className="flex items-center gap-1">
-                    <span>Express Delivery</span>
-                    <span className="material-symbols-outlined text-[14px] text-tertiary">bolt</span>
+                    <span>Delivery ({selectedAddress?.province || 'Phnom Penh'})</span>
+                    {isFreeShipping && (
+                      <span className="material-symbols-outlined text-[14px] text-tertiary">bolt</span>
+                    )}
                   </div>
-                  <span className="text-tertiary-fixed font-semibold">FREE</span>
+                  {isFreeShipping ? (
+                    <span className="text-tertiary-fixed font-semibold">FREE</span>
+                  ) : (
+                    <span className="text-on-surface font-semibold">${shippingFee.toFixed(2)}</span>
+                  )}
                 </div>
+                {!isFreeShipping && remainingForFreeShipping > 0 && (
+                  <p className="text-xs text-secondary">
+                    Add ${remainingForFreeShipping.toFixed(2)} more for free shipping
+                  </p>
+                )}
                 <div className="flex justify-between items-center text-on-surface-variant font-body-md text-body-md">
                   <span>Tax (0%)</span>
                   <span className="text-on-surface font-semibold">$0.00</span>
                 </div>
                 
-                {paymentMethod === 'cod' && (
-                  <div className="flex justify-between items-center text-on-surface-variant font-body-md text-body-md">
-                    <span>Cash Handling Surcharge</span>
-                    <span className="text-secondary font-semibold">+$1.00</span>
-                  </div>
-                )}
-                
                 <div className="pt-space-xs mt-space-xs bg-surface-container-highest/40 p-space-sm rounded-lg flex items-center justify-between">
                   <div>
                     <span className="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider block">Total Settled Amount</span>
                     <div className="flex items-baseline gap-space-2xs">
-                      <span className="font-price-hero text-price-hero text-on-surface">${(finalTotalUsd + (paymentMethod === 'cod' ? 1 : 0)).toFixed(2)}</span>
+                      <span className="font-price-hero text-price-hero text-on-surface">${finalTotalUsd.toFixed(2)}</span>
                       <span className="font-label-sm text-label-sm text-outline">USD</span>
                     </div>
                   </div>
@@ -359,7 +364,7 @@ export const MobileCheckoutPage: React.FC = () => {
           </section>
 
           {/* Sticky Bottom Checkout Action Dock */}
-          <div className="fixed bottom-0 inset-x-0 z-50 p-space-md pb-safe bg-surface-container-lowest/90 backdrop-blur-xl shadow-[0_-8px_30px_rgba(0,0,0,0.7)] border-t border-white/5">
+          <div className="fixed bottom-0 inset-x-0 z-50 p-space-md pb-safe bg-surface-container-lowest/95 backdrop-blur-xl dark:shadow-[0_-8px_30px_rgba(0,0,0,0.7)] light:shadow-[0_-4px_16px_rgba(15,23,42,0.08)] border-t border-outline-variant/30 transition-colors">
             <div className="max-w-md mx-auto flex flex-col gap-1.5">
               <button 
                 onClick={handlePlaceOrder}
@@ -369,7 +374,7 @@ export const MobileCheckoutPage: React.FC = () => {
               >
                 <span className="material-symbols-outlined text-[20px]">{paymentMethod === 'khqr' ? 'qr_code_scanner' : 'local_shipping'}</span>
                 <span>
-                  {isSubmitting ? 'Processing...' : (paymentMethod === 'khqr' ? `Pay with Bakong KHQR ($${finalTotalUsd.toFixed(2)})` : `Confirm Cash on Delivery ($${(finalTotalUsd + 1).toFixed(2)})`)}
+                  {isSubmitting ? 'Processing...' : (paymentMethod === 'khqr' ? `Pay with Bakong KHQR ($${finalTotalUsd.toFixed(2)})` : `Confirm Cash on Delivery ($${finalTotalUsd.toFixed(2)})`)}
                 </span>
               </button>
               {submitError ? (

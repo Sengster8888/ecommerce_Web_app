@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { StorefrontHeader } from '../components/storefront/StorefrontHeader';
 import { StorefrontFooter } from '../components/storefront/StorefrontFooter';
 import { useCheckout } from '../features/checkout/hooks/useCheckout';
-import { parsePrice, formatKHR } from '../utils/price.utils';
+import { parsePrice } from '../utils/price.utils';
 
 export const CheckoutPage: React.FC = () => {
   const {
@@ -21,8 +21,10 @@ export const CheckoutPage: React.FC = () => {
     promoError,
     subtotal,
     totalCount,
+    shippingFee,
+    isFreeShipping,
+    remainingForFreeShipping,
     finalTotalUsd,
-    finalTotalKhr,
     handleApplyPromo,
     handleRemovePromo,
     showNewAddressForm,
@@ -521,14 +523,29 @@ export const CheckoutPage: React.FC = () => {
                 
                 <div className="flex flex-col gap-space-sm font-body-md text-body-md text-on-surface-variant mb-space-md">
                   <div className="flex items-center justify-between">
+                    <span>Subtotal</span>
+                    <span className="font-semibold text-on-surface">${subtotal.toFixed(2)}</span>
+                  </div>
+
+                  <div className="flex items-center justify-between">
                     <span>Discount</span>
-                    <span className="font-semibold text-on-surface">${discountAmount.toFixed(2)}</span>
+                    <span className="font-semibold text-tertiary">-${discountAmount.toFixed(2)}</span>
                   </div>
 
                   <div className="flex items-center justify-between">
                     <span>Delivery</span>
-                    <span className="font-semibold text-on-surface">$0.00</span>
+                    {isFreeShipping ? (
+                      <span className="font-semibold text-tertiary">FREE</span>
+                    ) : (
+                      <span className="font-semibold text-on-surface">${shippingFee.toFixed(2)}</span>
+                    )}
                   </div>
+
+                  {!isFreeShipping && remainingForFreeShipping > 0 && (
+                    <p className="text-xs text-secondary bg-secondary/10 px-2.5 py-1.5 rounded-lg">
+                      Add ${remainingForFreeShipping.toFixed(2)} more to unlock free delivery
+                    </p>
+                  )}
 
                   <div className="flex items-center justify-between">
                     <span>Tax</span>

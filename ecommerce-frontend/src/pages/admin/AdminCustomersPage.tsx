@@ -26,6 +26,7 @@ interface CustomerItem {
   avatarUrl?: string | null;
   role: string;
   isEmailVerified: boolean;
+  isSuspended?: boolean;
   createdAt: string;
   updatedAt: string;
   _count?: {
@@ -56,7 +57,7 @@ export const AdminCustomersPage: React.FC = () => {
   const [customers, setCustomers] = useState<CustomerItem[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [searchQuery, setSearchQuery] = useState<string>('');
-  const [statusFilter, setStatusFilter] = useState<'ALL' | 'VERIFIED' | 'UNVERIFIED'>('ALL');
+  const [statusFilter, setStatusFilter] = useState<'ALL' | 'VERIFIED' | 'UNVERIFIED' | 'SUSPENDED'>('ALL');
   
   // Details Modal
   const [selectedCustomerId, setSelectedCustomerId] = useState<string | null>(null);
@@ -125,6 +126,35 @@ export const AdminCustomersPage: React.FC = () => {
     }
   };
 
+  const handleToggleSuspend = async (customer: CustomerItem | CustomerDetails) => {
+    const nextSuspended = !customer.isSuspended;
+    const confirmMsg = nextSuspended
+      ? `Suspend ${customer.name}? They will immediately lose access to their account.`
+      : `Restore active access for ${customer.name}?`;
+
+    if (!window.confirm(confirmMsg)) return;
+
+    try {
+      setIsUpdatingStatus(true);
+      await apiClient.patch(ENDPOINTS.ADMIN.CUSTOMER_STATUS(customer.id), {
+        isSuspended: nextSuspended,
+      });
+
+      setCustomers((prev) =>
+        prev.map((c) => (c.id === customer.id ? { ...c, isSuspended: nextSuspended } : c)),
+      );
+
+      if (customerDetails && customerDetails.id === customer.id) {
+        setCustomerDetails({ ...customerDetails, isSuspended: nextSuspended });
+      }
+    } catch (err) {
+      console.error('Failed to update customer suspension', err);
+      alert('Failed to update customer suspension status.');
+    } finally {
+      setIsUpdatingStatus(false);
+    }
+  };
+
   const filteredCustomers = customers.filter(c => {
     const matchesSearch = 
       c.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -133,7 +163,8 @@ export const AdminCustomersPage: React.FC = () => {
     
     if (!matchesSearch) return false;
 
-    if (statusFilter === 'VERIFIED') return c.isEmailVerified;
+    if (statusFilter === 'SUSPENDED') return Boolean(c.isSuspended);
+    if (statusFilter === 'VERIFIED') return c.isEmailVerified && !c.isSuspended;
     if (statusFilter === 'UNVERIFIED') return !c.isEmailVerified;
     return true;
   });
@@ -143,7 +174,7 @@ export const AdminCustomersPage: React.FC = () => {
       {/* Top Banner / Header */}
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '1rem' }}>
         <div>
-          <h1 style={{ margin: 0, fontSize: '1.75rem', fontWeight: 700, color: '#f8fafc', letterSpacing: '-0.02em' }}>
+          <h1 style={{ margin: 0, fontSize: '1.75rem', fontWeight: 700, color: 'var(--admin-text)', letterSpacing: '-0.02em' }}>
             Customer Directory
           </h1>
           <p style={{ margin: '0.25rem 0 0', color: 'var(--admin-text-muted)', fontSize: '0.9rem' }}>
@@ -159,10 +190,10 @@ export const AdminCustomersPage: React.FC = () => {
             alignItems: 'center',
             gap: '0.5rem',
             padding: '0.65rem 1.15rem',
-            background: 'rgba(255, 255, 255, 0.05)',
+            background: 'var(--admin-surface)',
             border: '1px solid var(--admin-border)',
             borderRadius: '8px',
-            color: '#f8fafc',
+            color: 'var(--admin-text)',
             cursor: 'pointer',
             fontSize: '0.875rem',
             fontWeight: 500,
@@ -183,7 +214,7 @@ export const AdminCustomersPage: React.FC = () => {
               <Users size={18} />
             </div>
           </div>
-          <div style={{ fontSize: '1.75rem', fontWeight: 700, marginTop: '0.75rem', color: '#fff' }}>
+          <div style={{ fontSize: '1.75rem', fontWeight: 700, marginTop: '0.75rem', color: 'var(--admin-text)' }}>
             {customers.length}
           </div>
         </div>
@@ -238,15 +269,15 @@ export const AdminCustomersPage: React.FC = () => {
               backgroundColor: 'var(--admin-bg)',
               border: '1px solid var(--admin-border)',
               borderRadius: '8px',
-              color: '#fff',
+              color: 'var(--admin-text)',
               fontSize: '0.875rem',
               outline: 'none',
             }}
           />
         </div>
 
-        <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-          {(['ALL', 'VERIFIED', 'UNVERIFIED'] as const).map((filter) => (
+        <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
+          {(['ALL', 'VERIFIED', 'UNVERIFIED', 'SUSPENDED'] as const).map((filter) => (
             <button
               key={filter}
               onClick={() => setStatusFilter(filter)}
@@ -334,7 +365,7 @@ export const AdminCustomersPage: React.FC = () => {
                             </div>
                           )}
                           <div style={{ display: 'flex', flexDirection: 'column' }}>
-                            <strong style={{ color: '#fff', fontSize: '0.92rem' }}>{customer.name}</strong>
+                            <strong style={{ color: 'var(--admin-text)', fontSize: '0.92rem' }}>{customer.name}</strong>
                             <span style={{ fontSize: '0.75rem', color: 'var(--admin-text-muted)' }}>ID: {customer.id.slice(0, 8)}...</span>
                           </div>
                         </div>
@@ -342,7 +373,7 @@ export const AdminCustomersPage: React.FC = () => {
 
                       <td>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem', fontSize: '0.85rem' }}>
-                          <span style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: '#cbd5e1' }}>
+                          <span style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', color: 'var(--admin-text)' }}>
                             <Mail size={13} style={{ color: 'var(--admin-text-muted)' }} />
                             {customer.email}
                           </span>
@@ -356,42 +387,60 @@ export const AdminCustomersPage: React.FC = () => {
                       </td>
 
                       <td>
-                        {customer.isEmailVerified ? (
-                          <span style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '0.35rem',
-                            padding: '0.25rem 0.65rem',
-                            borderRadius: '9999px',
-                            background: 'rgba(16, 185, 129, 0.12)',
-                            color: '#34d399',
-                            border: '1px solid rgba(16, 185, 129, 0.25)',
-                            fontSize: '0.75rem',
-                            fontWeight: 600,
-                          }}>
-                            <ShieldCheck size={13} /> Verified
-                          </span>
-                        ) : (
-                          <span style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '0.35rem',
-                            padding: '0.25rem 0.65rem',
-                            borderRadius: '9999px',
-                            background: 'rgba(245, 158, 11, 0.12)',
-                            color: '#fbbf24',
-                            border: '1px solid rgba(245, 158, 11, 0.25)',
-                            fontSize: '0.75rem',
-                            fontWeight: 600,
-                          }}>
-                            <ShieldAlert size={13} /> Unverified
-                          </span>
-                        )}
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem' }}>
+                          {customer.isSuspended && (
+                            <span style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '0.35rem',
+                              padding: '0.25rem 0.65rem',
+                              borderRadius: '9999px',
+                              background: 'rgba(239, 68, 68, 0.14)',
+                              color: '#f87171',
+                              border: '1px solid rgba(239, 68, 68, 0.3)',
+                              fontSize: '0.75rem',
+                              fontWeight: 600,
+                            }}>
+                              <UserX size={13} /> Suspended
+                            </span>
+                          )}
+                          {customer.isEmailVerified ? (
+                            <span style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '0.35rem',
+                              padding: '0.25rem 0.65rem',
+                              borderRadius: '9999px',
+                              background: 'rgba(16, 185, 129, 0.12)',
+                              color: '#34d399',
+                              border: '1px solid rgba(16, 185, 129, 0.25)',
+                              fontSize: '0.75rem',
+                              fontWeight: 600,
+                            }}>
+                              <ShieldCheck size={13} /> Verified
+                            </span>
+                          ) : (
+                            <span style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '0.35rem',
+                              padding: '0.25rem 0.65rem',
+                              borderRadius: '9999px',
+                              background: 'rgba(245, 158, 11, 0.12)',
+                              color: '#fbbf24',
+                              border: '1px solid rgba(245, 158, 11, 0.25)',
+                              fontSize: '0.75rem',
+                              fontWeight: 600,
+                            }}>
+                              <ShieldAlert size={13} /> Unverified
+                            </span>
+                          )}
+                        </div>
                       </td>
 
                       <td>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.875rem', color: '#e2e8f0' }}>
-                          <ShoppingBag size={14} style={{ color: '#818cf8' }} />
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.875rem', color: 'var(--admin-text)' }}>
+                          <ShoppingBag size={14} style={{ color: 'var(--admin-primary)' }} />
                           <strong>{customer._count?.orders ?? 0}</strong> orders
                         </div>
                       </td>
@@ -409,8 +458,8 @@ export const AdminCustomersPage: React.FC = () => {
                             onClick={() => openCustomerDetails(customer.id)}
                             style={{
                               padding: '0.4rem 0.75rem',
-                              background: 'rgba(99, 102, 241, 0.15)',
-                              color: '#a5b4fc',
+                              background: 'rgba(99, 102, 241, 0.14)',
+                              color: 'var(--admin-primary)',
                               border: '1px solid rgba(99, 102, 241, 0.3)',
                               borderRadius: '6px',
                               cursor: 'pointer',
@@ -431,9 +480,9 @@ export const AdminCustomersPage: React.FC = () => {
                             disabled={isUpdatingStatus}
                             style={{
                               padding: '0.4rem 0.65rem',
-                              background: customer.isEmailVerified ? 'rgba(239, 68, 68, 0.1)' : 'rgba(16, 185, 129, 0.1)',
-                              color: customer.isEmailVerified ? '#f87171' : '#34d399',
-                              border: customer.isEmailVerified ? '1px solid rgba(239, 68, 68, 0.25)' : '1px solid rgba(16, 185, 129, 0.25)',
+                              background: customer.isEmailVerified ? 'rgba(245, 158, 11, 0.12)' : 'rgba(16, 185, 129, 0.12)',
+                              color: customer.isEmailVerified ? '#d97706' : '#10b981',
+                              border: customer.isEmailVerified ? '1px solid rgba(245, 158, 11, 0.3)' : '1px solid rgba(16, 185, 129, 0.3)',
                               borderRadius: '6px',
                               cursor: 'pointer',
                               display: 'inline-flex',
@@ -445,8 +494,31 @@ export const AdminCustomersPage: React.FC = () => {
                             }}
                             title={customer.isEmailVerified ? 'Mark as Unverified' : 'Mark as Verified'}
                           >
-                            {customer.isEmailVerified ? <UserX size={14} /> : <UserCheck size={14} />}
+                            {customer.isEmailVerified ? <ShieldAlert size={14} /> : <UserCheck size={14} />}
                             {customer.isEmailVerified ? 'Unverify' : 'Verify'}
+                          </button>
+
+                          <button
+                            onClick={() => handleToggleSuspend(customer)}
+                            disabled={isUpdatingStatus}
+                            style={{
+                              padding: '0.4rem 0.65rem',
+                              background: customer.isSuspended ? 'rgba(16, 185, 129, 0.12)' : 'rgba(239, 68, 68, 0.12)',
+                              color: customer.isSuspended ? '#10b981' : '#ef4444',
+                              border: customer.isSuspended ? '1px solid rgba(16, 185, 129, 0.3)' : '1px solid rgba(239, 68, 68, 0.3)',
+                              borderRadius: '6px',
+                              cursor: 'pointer',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '0.35rem',
+                              fontSize: '0.8rem',
+                              fontWeight: 600,
+                              transition: 'all 0.15s ease',
+                            }}
+                            title={customer.isSuspended ? 'Restore Account Access' : 'Suspend Customer Account'}
+                          >
+                            {customer.isSuspended ? <UserCheck size={14} /> : <UserX size={14} />}
+                            {customer.isSuspended ? 'Unsuspend' : 'Suspend'}
                           </button>
                         </div>
                       </td>
@@ -494,7 +566,7 @@ export const AdminCustomersPage: React.FC = () => {
             }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
                 <Users size={20} style={{ color: 'var(--admin-primary)' }} />
-                <h2 style={{ margin: 0, fontSize: '1.25rem', color: '#fff', fontWeight: 700 }}>
+                <h2 style={{ margin: 0, fontSize: '1.25rem', color: 'var(--admin-text)', fontWeight: 700 }}>
                   Customer Profile
                 </h2>
               </div>
@@ -557,7 +629,7 @@ export const AdminCustomersPage: React.FC = () => {
                     )}
                     <div style={{ flex: 1 }}>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-                        <h3 style={{ margin: 0, fontSize: '1.3rem', color: '#fff' }}>{customerDetails.name}</h3>
+                        <h3 style={{ margin: 0, fontSize: '1.3rem', color: 'var(--admin-text)' }}>{customerDetails.name}</h3>
                         {customerDetails.isEmailVerified ? (
                           <span style={{
                             padding: '0.2rem 0.5rem',
@@ -583,8 +655,8 @@ export const AdminCustomersPage: React.FC = () => {
                         )}
                       </div>
                       <div style={{ marginTop: '0.4rem', color: 'var(--admin-text-muted)', fontSize: '0.875rem', display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
-                        <span>Email: <strong style={{ color: '#e2e8f0' }}>{customerDetails.email}</strong></span>
-                        <span>Phone: <strong style={{ color: '#e2e8f0' }}>{customerDetails.phone || 'None provided'}</strong></span>
+                        <span>Email: <strong style={{ color: 'var(--admin-text)' }}>{customerDetails.email}</strong></span>
+                        <span>Phone: <strong style={{ color: 'var(--admin-text)' }}>{customerDetails.phone || 'None provided'}</strong></span>
                         <span>User UUID: <span style={{ fontFamily: 'monospace', fontSize: '0.8rem' }}>{customerDetails.id}</span></span>
                       </div>
                     </div>
@@ -610,8 +682,8 @@ export const AdminCustomersPage: React.FC = () => {
 
                   {/* Saved Addresses Section */}
                   <div>
-                    <h4 style={{ margin: '0 0 0.75rem', color: '#fff', fontSize: '1rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                      <MapPin size={16} style={{ color: '#818cf8' }} /> Saved Addresses ({customerDetails.addresses?.length || 0})
+                    <h4 style={{ margin: '0 0 0.75rem', color: 'var(--admin-text)', fontSize: '1rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                      <MapPin size={16} style={{ color: 'var(--admin-primary)' }} /> Saved Addresses ({customerDetails.addresses?.length || 0})
                     </h4>
                     {customerDetails.addresses && customerDetails.addresses.length > 0 ? (
                       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '0.75rem' }}>
@@ -624,7 +696,7 @@ export const AdminCustomersPage: React.FC = () => {
                             fontSize: '0.85rem',
                           }}>
                             <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.25rem' }}>
-                              <strong style={{ color: '#f8fafc' }}>{addr.city || 'Address'}</strong>
+                              <strong style={{ color: 'var(--admin-text)' }}>{addr.city || 'Address'}</strong>
                               {addr.isDefault && (
                                 <span style={{ fontSize: '0.7rem', color: '#818cf8', background: 'rgba(99, 102, 241, 0.15)', padding: '0.1rem 0.4rem', borderRadius: '4px' }}>
                                   Default
@@ -643,8 +715,8 @@ export const AdminCustomersPage: React.FC = () => {
 
                   {/* Recent Orders Section */}
                   <div>
-                    <h4 style={{ margin: '0 0 0.75rem', color: '#fff', fontSize: '1rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                      <ShoppingBag size={16} style={{ color: '#818cf8' }} /> Recent Orders ({customerDetails.orders?.length || 0})
+                    <h4 style={{ margin: '0 0 0.75rem', color: 'var(--admin-text)', fontSize: '1rem', display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                      <ShoppingBag size={16} style={{ color: 'var(--admin-primary)' }} /> Recent Orders ({customerDetails.orders?.length || 0})
                     </h4>
                     {customerDetails.orders && customerDetails.orders.length > 0 ? (
                       <div style={{ overflowX: 'auto', border: '1px solid var(--admin-border)', borderRadius: '8px' }}>
@@ -661,7 +733,7 @@ export const AdminCustomersPage: React.FC = () => {
                           <tbody>
                             {customerDetails.orders.map(order => (
                               <tr key={order.id} style={{ borderBottom: '1px solid var(--admin-border)' }}>
-                                <td style={{ padding: '0.65rem 0.85rem', color: '#fff', fontWeight: 600 }}>#{order.id}</td>
+                                <td style={{ padding: '0.65rem 0.85rem', color: 'var(--admin-text)', fontWeight: 600 }}>#{order.id}</td>
                                 <td style={{ padding: '0.65rem 0.85rem', color: 'var(--admin-text-muted)' }}>
                                   {new Date(order.createdAt).toLocaleDateString()}
                                 </td>
